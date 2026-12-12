@@ -8,12 +8,12 @@
 #include <linux/input.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/inotify.h>
 #include <sys/ioctl.h>
 #include <syslog.h>
 #include <unistd.h>
 
-#define MAX_DEVS 4
-#define RESCAN_MS 2000
+#define MAX_DEVS 8
 #define LONG_BITS (8 * sizeof(long))
 
 struct dev {
@@ -25,7 +25,7 @@ struct dev {
 static const int codes[] = { KEY_VOLUMEUP, KEY_VOLUMEDOWN, KEY_MUTE, KEY_PLAYPAUSE, KEY_MEDIA, KEY_PLAYCD, KEY_PAUSECD, KEY_STOPCD, KEY_NEXTSONG, KEY_PREVIOUSSONG };
 
 static struct dev devs[MAX_DEVS];
-static guint rescan_src, long_src, repeat_src, click_src;
+static guint long_src, repeat_src, click_src;
 static int held = -1, clicks;
 
 static void fire(const char *a)
@@ -34,6 +34,8 @@ static void fire(const char *a)
 
 	if (sys.shutting_down)
 		return;
+	if (sys.screen != SCR_OFF)
+		screen_activity();
 	kv_init(&b);
 	kv_raw(&b, "!key");
 	kv_str(&b, "key", "usb");
@@ -227,20 +229,33 @@ static void scan(void)
 		closedir(dir);
 }
 
-static gboolean on_rescan(gpointer data)
+static gboolean on_inotify(gint fd, GIOCondition cond, gpointer data)
 {
+	char buf[1024] __attribute__((aligned(__alignof__(struct inotify_event))));
+	bool any = false;
+
+	(void)cond;
 	(void)data;
-	rescan_src = 0;
-	if (!strcmp(sys.usbdac.state, "ready"))
+	while (read(fd, buf, sizeof(buf)) > 0)
+		any = true;
+	if (any)
 		scan();
-	return G_SOURCE_REMOVE;
+	return G_SOURCE_CONTINUE;
 }
 
-void usbkeys_update(void)
+void usbkeys_init(void)
 {
-	if (sys.fake_hw || strcmp(sys.usbdac.state, "ready"))
+	int fd;
+
+	if (sys.fake_hw)
 		return;
+	fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+	if (fd >= 0 && inotify_add_watch(fd, "/dev/input", IN_CREATE) >= 0) {
+		g_unix_fd_add(fd, G_IO_IN, on_inotify, NULL);
+	} else {
+		logmsg(LOG_ERR, "inotify /dev/input: %s", g_strerror(errno));
+		if (fd >= 0)
+			close(fd);
+	}
 	scan();
-	stop(&rescan_src);
-	rescan_src = g_timeout_add(RESCAN_MS, on_rescan, NULL);
 }

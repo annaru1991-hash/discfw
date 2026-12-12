@@ -7,7 +7,7 @@ from .proto import LineClient, ProtocolError
 
 INT_FIELDS = {"modal", "shade", "locked", "screen", "mpd", "state", "pos", "qlen", "elapsed", "vol", "out", "jack", "cover",
               "lyrics", "synced", "cvpage", "lyrline", "lyrms", "depth", "toastn", "list", "first", "safe", "shutdown",
-              "busy", "lockcov", "lockcovy"}
+              "busy", "lockcov", "lockcovy", "cursor", "curx", "cury"}
 SIGNATURE = ("nav", "page", "view", "depth", "modalk", "modalt", "shade", "cvpage", "locked")
 PLAY, STOP, PAUSE = 2, 1, 3
 
@@ -231,6 +231,9 @@ class UI:
     def type(self, text):
         self.cmd("type", text)
         self.idle()
+
+    def hid(self, *words):
+        self.cmd("hid", *words)
 
     def dump(self, which="all", verbose=True):
         return self.cmd("dump", which, *(["-v"] if verbose else [])).lines

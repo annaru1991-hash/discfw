@@ -182,7 +182,7 @@ The kernel has a full Type-C and PD stack, with sysfs files in `/sys/bus/i2c/dev
   - All rates play correctly.
   - At 768 kHz: approximately 3 % CPU and 8,000 `otg` interrupts per second.
   - Battery current: approximately 250 mA idle with the external USB DAC powered, 340 mA during playback, 100 mA after the boost goes off.
-- The kernel also has the drivers for USB hubs, keyboards, mice and USB storage. discd keeps the host role for these devices, but discfw does not use a mouse or a disk at this time.
+- The kernel also has the drivers for USB hubs, keyboards, mice and USB storage. discd keeps the host role for these devices. discui reads keyboards and mice (`/dev/input`, found by their keys and axes), discsys reads media keys. discfw does not use a disk at this time.
 
 | Devices | Built-in drivers |
 |---|---|

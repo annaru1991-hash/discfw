@@ -57,6 +57,7 @@ int main(int argc, char **argv)
 	hw_init();
 	screen_init();
 	keys_init();
+	usbkeys_init();
 	power_init();
 	library_init();
 	bt_init();

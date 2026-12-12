@@ -81,6 +81,24 @@ The default actions:
 - On the player, `discfw list keys.` shows these settings.
 - `lock.buttons` (off by default): when the screen is locked, the Play button and the volume buttons do not operate. The Power button, the buttons of a USB DAC and the buttons of the headphones continue to operate.
 
+## Keyboard and mouse
+
+In Player mode, connect a USB keyboard or mouse to the USB-C port, directly or through a hub. The other modes do not accept them.
+
+- **Mouse:**
+  - While a mouse is connected, the screen shows a pointer.
+  - The left button operates as a finger: push to select, hold for the menus, drag to scroll. A drag from the left edge goes back. A drag from the top opens the quick settings.
+  - The right button and the back button on the side go back.
+  - The wheel scrolls the list below the pointer.
+- **Keyboard:**
+  - In a text field, type with the US layout. Backspace, Delete, the arrow keys, Home and End edit the text. Enter is OK. Esc closes the field.
+  - In a list, Up, Down, Page Up, Page Down, Home and End scroll.
+  - Esc goes back.
+  - There is no navigation from item to item. Use the touch screen or the mouse.
+- **Media keys** on a keyboard or on a USB DAC control playback, also when the screen is off. Refer to [External USB DAC](#external-usb-dac) for the keys.
+- When the screen is off, the player ignores the keyboard and the mouse, but not the media keys. When the screen is dim, a key or a mouse movement makes it bright again.
+- When the screen is locked, the player ignores the keyboard. The mouse can unlock the screen like a finger.
+
 ## Settings
 
 The player keeps the settings in `/usr/data/discfw/settings`. The file has `key=value` lines, only for values that are different from the default. For the full list with ranges and choices, refer to [`src/common/settings_schema.c`](../src/common/settings_schema.c). Changes take effect immediately.
@@ -568,10 +586,10 @@ In Player mode, you can connect an external USB DAC to the USB-C port. It must b
 - If you connect the DAC directly or through a hub without a charger, the player supplies power to it from its battery and does not charge.
 - With a FiiO KA5, the current is approximately 250 mA idle and 340 mA during playback. Without it, the current is approximately 100 mA.
 - While the DAC is connected, there is no USB serial shell. Use SSH. After you disconnect the DAC, a PC works as before: the shell and the charge are available.
-- You can connect the DAC through a USB hub. The player also accepts a hub, a keyboard, a mouse or USB storage without a DAC, but it does not use a mouse or USB storage at this time.
+- You can connect the DAC through a USB hub. The player also accepts a hub, a keyboard, a mouse or USB storage without a DAC (refer to [Keyboard and mouse](#keyboard-and-mouse)). It does not use USB storage at this time.
 - A USB-C hub with Power Delivery and a charger supplies the player. Then the player charges while the DAC is connected. We did a test of this with a keyboard on the hub.
 - The player does not accept a device that has no driver in the player, or a port with no device for 10 s. The screen shows "USB device not supported". The port stays off until you disconnect the device.
-- **Buttons** on the DAC or on its cable control the player, also when the screen is off. These are standard USB media keys.
+- **Buttons** on the DAC, on its cable or on a USB keyboard control the player, also when the screen is off. These are standard USB media keys.
   - Volume changes by `audio.vol_step`. When you hold the button, the change repeats after `keys.long_ms`, each `keys.repeat_ms`.
   - Play or pause: push 2 times for the next track. Push 3 times for the previous track (`keys.double_ms`).
   - Next and previous do what their labels show.

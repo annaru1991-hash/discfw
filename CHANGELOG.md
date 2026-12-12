@@ -2,6 +2,8 @@
 
 ### Added
 
+- USB keyboard and mouse. The mouse shows a pointer: the left button operates as a finger, the right button and the side back button go back, the wheel scrolls. The keyboard types in text fields, the arrow keys scroll lists, Esc goes back. Media keys control playback, also without a USB DAC.
+
 ### Fixed
 
 ### Misc

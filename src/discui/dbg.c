@@ -223,6 +223,13 @@ static void reply_state(struct lconn *c)
 	kv_int(&b, "safe", app.safe_mode);
 	kv_int(&b, "shutdown", app.sys.shutting_down);
 	kv_int(&b, "busy", !ui_idle());
+	{
+		int x, y;
+
+		kv_int(&b, "cursor", hid_cursor(&x, &y));
+		kv_int(&b, "curx", x);
+		kv_int(&b, "cury", y);
+	}
 	kv_end(&b);
 	lc_puts(c, b.s);
 	kv_free(&b);
@@ -662,6 +669,10 @@ static void handle(struct client *cl, char *line)
 	}
 	if (!strcmp(cmd, "at")) {
 		cmd_at(c, v[0], v[1]);
+		return;
+	}
+	if (!strcmp(cmd, "hid")) {
+		lc_puts(c, hid_dbg(a[0], a[1], v[2], v[3], v[4]) ? "err usage: hid add|del|ev mouse|kbd [TYPE CODE VALUE]\n" : "ok\n");
 		return;
 	}
 	if (!strcmp(cmd, "type")) {

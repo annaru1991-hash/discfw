@@ -135,7 +135,7 @@ void output_update(void);
 void output_on_play(enum play_state prev, bool err);
 void output_usb_event(const char *line);
 void output_usb_fields(struct kvbuf *b);
-void usbkeys_update(void);
+void usbkeys_init(void);
 int output_command(const char *verb, const char *arg, struct kvbuf *out, char *err, size_t errlen);
 const char *output_name(enum output o);
 

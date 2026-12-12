@@ -204,7 +204,6 @@ void output_usb_event(const char *line)
 	kv_raw(&b, "!usbdac");
 	output_usb_fields(&b);
 	ev_kv(&b);
-	usbkeys_update();
 	output_update();
 }
 

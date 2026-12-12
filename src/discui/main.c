@@ -284,6 +284,7 @@ int main(int argc, char **argv)
 		loop_watch(wake_pipe[0], POLLIN, on_wake, NULL);
 	input_init();
 	input_set_back_handler(nav_back);
+	hid_init();
 	state_load();
 	cover_init();
 	lyrics_init();

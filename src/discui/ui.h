@@ -6,6 +6,7 @@
 #define HEADER_Y 30
 #define CONTENT_Y 62
 #define ROW_H 48
+#define ROW_PITCH 52
 #ifndef DISCFW_REPO
 #define DISCFW_REPO "github.com/olegantonyan/discfw"
 #endif
@@ -63,6 +64,7 @@ bool ui_modal_active(void);
 lv_obj_t *ui_modal_top(const char **kind, const char **title);
 bool ui_is_modal_root(const lv_obj_t *obj);
 bool ui_modal_type(const char *text);
+bool ui_text_key(uint32_t c);
 const char *ui_toast_text(void);
 unsigned ui_toast_count(void);
 bool ui_modal_close(void);

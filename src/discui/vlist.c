@@ -7,7 +7,6 @@
 #include <string.h>
 
 #define POOL 12
-#define ROW_PITCH 52
 #define STRIP_W 40
 #define MAX_LETTERS 64
 #define MIN_FOR_INDEX 24

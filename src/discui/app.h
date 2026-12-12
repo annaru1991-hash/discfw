@@ -137,6 +137,10 @@ void input_inject(int x, int y, bool pressed);
 void input_set_back_handler(bool (*cb)(void));
 bool input_busy(void);
 
+void hid_init(void);
+int hid_dbg(const char *op, const char *kind, int type, int code, int value);
+bool hid_cursor(int *x, int *y);
+
 void sysc_init(void);
 void sysc_send(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 void sysc_set(const char *key, const char *val);

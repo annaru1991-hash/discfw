@@ -665,6 +665,42 @@ bool ui_modal_type(const char *text)
 	return true;
 }
 
+bool ui_text_key(uint32_t c)
+{
+	struct modal *m = n_modals ? modals[n_modals - 1] : NULL;
+
+	if (!m || !m->ta)
+		return false;
+	switch (c) {
+	case LV_KEY_ENTER:
+		modal_finish(m, 1);
+		break;
+	case LV_KEY_BACKSPACE:
+		lv_textarea_delete_char(m->ta);
+		break;
+	case LV_KEY_DEL:
+		lv_textarea_delete_char_forward(m->ta);
+		break;
+	case LV_KEY_LEFT:
+		lv_textarea_cursor_left(m->ta);
+		break;
+	case LV_KEY_RIGHT:
+		lv_textarea_cursor_right(m->ta);
+		break;
+	case LV_KEY_HOME:
+		lv_textarea_set_cursor_pos(m->ta, 0);
+		break;
+	case LV_KEY_END:
+		lv_textarea_set_cursor_pos(m->ta, LV_TEXTAREA_CURSOR_LAST);
+		break;
+	default:
+		if (c < ' ' || c > '~')
+			return false;
+		lv_textarea_add_char(m->ta, c);
+	}
+	return true;
+}
+
 static void number_show(struct modal *m)
 {
 	lv_label_set_text_fmt(m->value, "%d", m->val);
