@@ -64,6 +64,23 @@ This page shows how to use the UI, the buttons, the settings, the network, Bluet
   - If `lib.playlist_sort` is Tags, the player sorts it by folder, disc and track number. This works for a maximum of 5,000 songs.
 - Playlists from the Library are always in the sequence of album, disc and track.
 
+#### Playlists from .m3u files
+
+- The player imports each `.m3u` and `.m3u8` file in the `Playlists` folder at the root of the card. The playlist gets the file name without the extension. The player does this at start, when you put in a card and after each library scan.
+  - If a playlist with that name exists, the player does not import the file. A playlist that you delete comes back at the next import, while its file is on the card.
+  - The player ignores subfolders and files with names that start with a dot (`._Mix.m3u` from macOS). If `Mix.m3u` and `Mix.m3u8` are both there, `Mix.m3u8` is used.
+- Folders shows `.m3u` and `.m3u8` files after the songs. Tap a file to import it: Import, or Import and open. Hold a file for the same actions and its path. If a playlist with that name exists, select one:
+  - Merge: the player adds the songs that are not yet in the playlist, at the end.
+  - Replace: the songs of the file replace the playlist.
+- The player finds the songs also when the file was made on a computer or a phone:
+  - Paths can be relative to the `.m3u` file, or absolute: `C:\Music\…`, `\\server\share\…`, `/home/…`, `/Users/…`, `/storage/…`, `file:///…` URLs.
+  - The player compares the end of each path with the songs in the library. The file name must agree, and if more songs have that file name, also the folders above it. Letter case and accents are not important.
+  - If no song has that file name, the player tries the name without the extension (a `.flac` file in the playlist finds the `.mp3` copy on the card).
+  - A song on the card that is not yet in the library stays in the playlist by its path.
+  - Lines with web addresses (`http://…`) are ignored. The player has no network playback.
+  - Text encodings: UTF-8 (always for `.m3u8`), UTF-16 with a byte order mark, and older encodings such as Windows-1251 or 1252 (found automatically).
+- The message after the import shows the number of songs that are not on the card.
+
 ## Buttons
 
 The default actions:

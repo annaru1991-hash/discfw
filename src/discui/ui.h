@@ -121,6 +121,11 @@ void state_set_int(const char *k, int v);
 
 void cover_init(void);
 void through_init(void);
+void plimport_init(void);
+void plimport_poll(void);
+void plimport_ask(const char *path);
+void plimport_file(const char *path, bool open);
+int plimport_busy(void);
 void cover_poll(void);
 void cover_request(const char *uri);
 const lv_image_dsc_t *cover_current(void);

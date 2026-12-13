@@ -2,6 +2,7 @@
 #include "mpdc.h"
 
 #include <dirent.h>
+#include <disc/m3u.h>
 #include <disc/paths.h>
 #include <disc/settings.h>
 #include <disc/text.h>
@@ -52,7 +53,10 @@ static void free_list(struct dirlist *l)
 		free(l->v[i].name);
 		free(l->v[i].label);
 	}
+	for (int i = 0; i < l->nlists; i++)
+		free(l->lists[i].name);
 	free(l->v);
+	free(l->lists);
 	free(l->path);
 	memset(l, 0, sizeof(*l));
 }
@@ -206,7 +210,8 @@ static void load(struct dirlist *l, const char *path)
 	DIR *d = opendir(path);
 	struct dirent *e;
 	char **cues = NULL;
-	int cap = 0, ncues = 0;
+	int cap = 0, ncues = 0, lcap = 0;
+	struct dirlist pl = { 0 };
 
 	bool root = !strcmp(path, disc_music_root());
 
@@ -231,6 +236,10 @@ static void load(struct dirlist *l, const char *path)
 			cues[ncues++] = strdup(e->d_name);
 			continue;
 		}
+		if (!dir && m3u_is_playlist(e->d_name)) {
+			push(&pl, &lcap, (struct dentry){ strdup(e->d_name), NULL, false, false, index_letter(e->d_name) });
+			continue;
+		}
 		if (!dir && !fsdir_is_audio(e->d_name))
 			continue;
 		push(l, &cap, (struct dentry){ strdup(e->d_name), NULL, dir, false, index_letter(e->d_name) });
@@ -240,6 +249,10 @@ static void load(struct dirlist *l, const char *path)
 		closedir(d);
 	if (l->n > 1)
 		qsort(l->v, l->n, sizeof(*l->v), cmp_entry);
+	if (pl.n > 1)
+		qsort(pl.v, pl.n, sizeof(*pl.v), cmp_entry);
+	l->lists = pl.v;
+	l->nlists = pl.n;
 	if (l->n > l->ndirs && (ncues || l->n - l->ndirs <= EMBEDDED_CUE_MAX_FILES))
 		add_cue_tracks(l, path, cues, ncues);
 	fsdir_free_strv(cues, ncues);

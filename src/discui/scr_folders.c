@@ -40,9 +40,18 @@ static bool valid(struct folders *f, int idx)
 	return idx >= 0 && idx < dl(f)->n;
 }
 
+static const struct dentry *list_at(struct folders *f, int idx)
+{
+	const struct dirlist *l = dl(f);
+
+	return idx >= l->n && idx < l->n + l->nlists ? &l->lists[idx - l->n] : NULL;
+}
+
 static void full_path(struct folders *f, int idx, char *out, size_t len)
 {
-	snprintf(out, len, "%s/%s", f->path, dl(f)->v[idx].name);
+	const struct dentry *pl = list_at(f, idx);
+
+	snprintf(out, len, "%s/%s", f->path, pl ? pl->name : dl(f)->v[idx].name);
 }
 
 static void dir_key(const char *path, char *key, size_t len)
@@ -63,7 +72,7 @@ static void save_pos(struct folders *f)
 
 static int count(void *ctx)
 {
-	return dl(ctx)->n;
+	return dl(ctx)->n + dl(ctx)->nlists;
 }
 
 static void row(void *ctx, int idx, struct vrow *r)
@@ -72,6 +81,11 @@ static void row(void *ctx, int idx, struct vrow *r)
 	const struct dentry *e;
 	char full[2100];
 
+	if ((e = list_at(f, idx))) {
+		r->icon = LV_SYMBOL_FILE;
+		snprintf(r->text, sizeof(r->text), "%s", e->name);
+		return;
+	}
 	if (!valid(f, idx))
 		return;
 	e = &dl(f)->v[idx];
@@ -89,7 +103,9 @@ static void row(void *ctx, int idx, struct vrow *r)
 
 static uint32_t letter(void *ctx, int idx)
 {
-	return valid(ctx, idx) ? dl(ctx)->v[idx].letter : 0;
+	const struct dentry *pl = list_at(ctx, idx);
+
+	return pl ? pl->letter : valid(ctx, idx) ? dl(ctx)->v[idx].letter : 0;
 }
 
 static void update_playing(struct folders *f)
@@ -443,6 +459,11 @@ static void click(void *ctx, int idx)
 	struct folders *f = ctx;
 	char full[2100];
 
+	if (list_at(f, idx)) {
+		full_path(f, idx, full, sizeof(full));
+		plimport_ask(full);
+		return;
+	}
 	if (!valid(f, idx))
 		return;
 	full_path(f, idx, full, sizeof(full));
@@ -455,11 +476,29 @@ static void click(void *ctx, int idx)
 		play_dir(f, f->path, idx - dl(f)->ndirs, false);
 }
 
+static char list_path[2100];
+
+static void list_picked(int idx, void *ctx)
+{
+	(void)ctx;
+	if (idx == 0 || idx == 1)
+		plimport_file(list_path, idx == 1);
+	else if (idx == 2)
+		ui_info("Path", list_path);
+}
+
 static void hold(void *ctx, int idx)
 {
+	static const char *const list_items[] = { "Import", "Import and open", "Path" };
 	struct folders *f = ctx;
+	const struct dentry *pl = list_at(f, idx);
 	char full[2100];
 
+	if (pl) {
+		full_path(f, idx, list_path, sizeof(list_path));
+		ui_menu(pl->name, list_items, 3, list_picked, NULL);
+		return;
+	}
 	if (!valid(f, idx))
 		return;
 	full_path(f, idx, full, sizeof(full));

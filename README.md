@@ -14,7 +14,7 @@ Primary features:
 - Music playback with [MPD](https://www.musicpd.org/): gapless, with no delay before a track starts. ReplayGain, 5 play orders, and resume at the same position after power-on.
 - Crossfade, with an option to play the next track of the same album gapless. With MixRamp, the next song starts where the current song becomes quiet and the next song becomes loud. The player measures the songs during playback.
 - Folders and library: play through folders, search, and lists of artists, albums, songs, genres, composers, years, recently added songs and hi-res songs.
-- Playlists and a queue with album or folder headers and sort presets. A queue with the full library opens immediately.
+- Playlists and a queue with album or folder headers and sort presets. A queue with the full library opens immediately. `.m3u` playlists from the card, also with paths from a computer or a phone.
 - A new touch UI: a lock screen, quick controls, 4 cover styles and 9 accent colors. It is fast, also with a collection of approximately 55k songs.
 - Fast start: the UI is on the screen approximately 5 s after the kernel starts.
 - Equalizer: AutoEQ presets, a 10-band graphic equalizer and a parametric equalizer. A different preset for each output, each headphone jack and each set of Bluetooth headphones.
@@ -164,7 +164,7 @@ The flasher downloads FiiO's V2.57 update file (105 MB, from `fiio-firmware.fiio
 | Library | songs, artists, albums, genres, favorites | songs, artists, albums, genres, composers, years, recently added, hi-res |
 | Search | no | yes |
 | Favorites | yes | no; use playlists |
-| Playlists | yes, M3U import and export | yes, MPD playlists; no M3U files |
+| Playlists | yes, M3U import and export | yes, MPD playlists; M3U import from the card, with paths from a computer or a phone adjusted; no export |
 | Delete files on the microSD card | yes | no; discfw mounts the card read-only |
 | Languages | 10 | English |
 | Now playing | cover, vinyl, minimal | no cover, static, rotating, vinyl; 9 accent colors |

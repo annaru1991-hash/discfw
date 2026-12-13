@@ -11,8 +11,8 @@ struct dentry {
 
 struct dirlist {
 	char *path;
-	struct dentry *v;
-	int n, ndirs;
+	struct dentry *v, *lists;
+	int n, ndirs, nlists;
 	bool ok;
 	unsigned age;
 };

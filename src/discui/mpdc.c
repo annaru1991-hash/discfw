@@ -2,6 +2,7 @@
 #include "ui.h"
 
 #include <disc/conn.h>
+#include <disc/m3u.h>
 #include <disc/mpddb.h>
 #include <disc/paths.h>
 #include <disc/strpool.h>
@@ -17,7 +18,6 @@
 #define CONNECT_MS 200
 #define BATCH 500
 #define PAGE 1000
-#define WRITE_BUF (64 * 1024)
 #define IDLE_MASK (MPD_IDLE_PLAYER | MPD_IDLE_MIXER | MPD_IDLE_OPTIONS | MPD_IDLE_QUEUE | MPD_IDLE_STORED_PLAYLIST | MPD_IDLE_DATABASE | MPD_IDLE_UPDATE)
 
 static struct mpd_connection *cmd, *idle;
@@ -749,30 +749,8 @@ int mpdc_append_uris(char *const *uris, int n)
 
 static bool playlist_write(const char *name, char *const *uris, int n, bool append)
 {
-	char path[4096], tmp[4100];
-	char *buf;
-	FILE *f;
-	bool ok = true;
+	bool ok = m3u_write(disc_data_path("mpd/playlists"), name, uris, n, append ? M3U_APPEND : M3U_REPLACE);
 
-	if (!name[0] || strpbrk(name, "/\r\n"))
-		return false;
-	snprintf(path, sizeof(path), "%s/%s.m3u", disc_data_path("mpd/playlists"), name);
-	snprintf(tmp, sizeof(tmp), "%s.new", path);
-	if (!(f = fopen(append ? path : tmp, append ? "a" : "w")))
-		return false;
-	if ((buf = malloc(WRITE_BUF)))
-		setvbuf(f, buf, _IOFBF, WRITE_BUF);
-	for (int i = 0; i < n && ok; i++)
-		ok = fprintf(f, "%s\n", strncmp(uris[i], "file://", 7) ? uris[i] : uris[i] + 7) >= 0;
-	if (fflush(f) || fsync(fileno(f)))
-		ok = false;
-	if (fclose(f))
-		ok = false;
-	free(buf);
-	if (!append && (!ok || rename(tmp, path))) {
-		unlink(tmp);
-		return false;
-	}
 	if (ok)
 		app_notify(EV_PLAYLISTS);
 	return ok;

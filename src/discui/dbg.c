@@ -223,6 +223,7 @@ static void reply_state(struct lconn *c)
 	kv_int(&b, "safe", app.safe_mode);
 	kv_int(&b, "shutdown", app.sys.shutting_down);
 	kv_int(&b, "busy", !ui_idle());
+	kv_int(&b, "plimp", plimport_busy());
 	{
 		int x, y;
 

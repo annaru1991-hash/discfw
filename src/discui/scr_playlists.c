@@ -237,7 +237,7 @@ static lv_obj_t *create(void *arg)
 	p->list = vlist_create(p->scr, &ops, p);
 	lv_obj_set_size(p->list, SCR_W, SCR_H - CONTENT_Y);
 	lv_obj_set_pos(p->list, 0, CONTENT_Y);
-	vlist_set_empty(p->list, "No playlists.\nHold a folder → Create playlist");
+	vlist_set_empty(p->list, "No playlists.\nHold a folder → Create playlist,\nor copy .m3u files to the\nPlaylists folder on the card");
 	reload(p);
 	app_listen(p->scr, EV_PLAYLISTS | EV_QUEUE, on_event, p);
 	lv_obj_add_event_cb(p->scr, on_delete, LV_EVENT_DELETE, p);

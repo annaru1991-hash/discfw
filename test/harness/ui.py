@@ -7,7 +7,7 @@ from .proto import LineClient, ProtocolError
 
 INT_FIELDS = {"modal", "shade", "locked", "screen", "mpd", "state", "pos", "qlen", "elapsed", "vol", "out", "jack", "cover",
               "lyrics", "synced", "cvpage", "lyrline", "lyrms", "depth", "toastn", "list", "first", "safe", "shutdown",
-              "busy", "lockcov", "lockcovy", "cursor", "curx", "cury"}
+              "busy", "lockcov", "lockcovy", "cursor", "curx", "cury", "plimp"}
 SIGNATURE = ("nav", "page", "view", "depth", "modalk", "modalt", "shade", "cvpage", "locked")
 PLAY, STOP, PAUSE = 2, 1, 3
 
