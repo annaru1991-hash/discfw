@@ -15,6 +15,7 @@
 #include <unistd.h>
 
 #define TIMEOUT_MS 3000
+#define LOAD_TIMEOUT_MS 30000
 #define CONNECT_MS 200
 #define BATCH 500
 #define PAGE 1000
@@ -841,10 +842,15 @@ int mpdc_list_len(const char *playlist)
 {
 	struct mpd_connection *c;
 	struct mpd_pair *p;
+	char path[1200];
 	int n = 0;
 
 	if (!playlist)
 		return mpdc_queue_len();
+	snprintf(path, sizeof(path), "%s/%s.m3u", disc_data_path("mpd/playlists"), playlist);
+	if ((n = m3u_count(path)) >= 0)
+		return n;
+	n = 0;
 	if (!(c = mpdc()) || !mpd_send_playlistlength(c, playlist))
 		return mpdc_check("playlistlength"), -1;
 	if ((p = mpd_recv_pair_named(c, "songs"))) {
@@ -1053,11 +1059,15 @@ bool mpdc_playlist_play(const char *name, int pos)
 	struct mpd_connection *c = mpdc();
 	char key[300], buf[1100];
 	const char *mode;
+	bool ok;
 
 	if (!c)
 		return false;
 	mpd_run_clear(c);
-	if (!mpd_run_load(c, name))
+	mpd_connection_set_timeout(c, LOAD_TIMEOUT_MS);
+	ok = mpd_run_load(c, name);
+	mpd_connection_set_timeout(c, TIMEOUT_MS);
+	if (!ok)
 		return mpdc_check("load");
 	snprintf(buf, sizeof(buf), "playlist:%s", name);
 	mpdc_set_origin(buf);

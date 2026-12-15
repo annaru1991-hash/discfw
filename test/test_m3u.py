@@ -107,6 +107,14 @@ def test_existing_names_dotfiles_and_subfolders_are_skipped(stack, ui, mpd):
     toast(ui, 'Imported playlist "Both" from the card')
 
 
+@pytest.mark.stack(copy_music=True, files={f"music/Playlists/P{i}.m3u": "../Long/Long Song.flac\n" for i in range(5)})
+def test_one_toast_for_all_playlists_from_the_card(stack, ui, mpd):
+    for i in range(5):
+        imported(mpd, f"P{i}")
+    st = toast(ui, "Imported 5 playlists from the card")
+    assert st["toastn"] == 1
+
+
 @ON_CARD
 def test_deleted_playlist_comes_back_at_next_check(stack, ui, mpd):
     imported(mpd, "Road Trip")

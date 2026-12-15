@@ -18,6 +18,8 @@
 #define FILE_MAX (16 << 20)
 #define LEGACY_MAX (4 << 20)
 #define WRITE_BUF (64 << 10)
+#define STRONG 3
+#define LEARN_TRIES 200
 
 struct key {
 	uint32_t h;
@@ -442,23 +444,48 @@ static void learn(struct ctx *c, const char *uri, int k)
 	c->learned = true;
 }
 
-static const char *suffix_match(struct ctx *c, bool stem)
+enum match { EXACT, NOCASE, FOLD };
+
+static const char *in_index(const struct ctx *c, const char *path, enum match how, bool stem)
 {
 	const struct key *keys = stem ? c->ix->by_stem : c->ix->by_name;
-	char guess[PATH_LEN * 2];
+	int lo, n = range(keys, c->ix->n, fnv(stem ? c->stem : c->fold[c->ncomp - 1]), &lo);
+
+	for (int i = lo; i < lo + n; i++) {
+		const char *uri = c->ix->uri[keys[i].i];
+		if (how == EXACT ? !strcmp(uri, path) : how == NOCASE ? !strcasecmp(uri, path) : path_eq_fold(uri, path, stem))
+			return uri;
+	}
+	return NULL;
+}
+
+static char *at_card(const struct ctx *c, const char *rel)
+{
+	char full[PATH_LEN * 2];
+	const char *hit;
+	struct stat st;
+
+	if ((hit = in_index(c, rel, EXACT, false)))
+		return strdup(hit);
+	snprintf(full, sizeof(full), "%s/%s", c->w->root, rel);
+	if (c->w->sdfile && !stat(full, &st) && S_ISREG(st.st_mode)) {
+		if ((hit = in_index(c, rel, NOCASE, false)))
+			return strdup(hit);
+		snprintf(full, sizeof(full), "%s/%s", c->w->sdfile, rel);
+		return strdup(full);
+	}
+	if ((hit = in_index(c, rel, FOLD, false)) || (hit = in_index(c, rel, FOLD, true)))
+		return strdup(hit);
+	return NULL;
+}
+
+static const char *suffix_match(struct ctx *c, bool stem, int min, bool may_learn)
+{
+	const struct key *keys = stem ? c->ix->by_stem : c->ix->by_name;
 	int lo, n, best = 0, nbest = 0, nseen = 0;
 	const char *pick = NULL;
-	size_t fl = strlen(c->fprefix);
 
 	n = range(keys, c->ix->n, fnv(stem ? c->stem : c->fold[c->ncomp - 1]), &lo);
-	if (!n)
-		return NULL;
-	if (c->learned && !strncmp(c->e.path, c->fprefix, fl)) {
-		snprintf(guess, sizeof(guess), "%s%s", c->cprefix, c->e.path + fl);
-		for (int i = lo; i < lo + n; i++)
-			if (path_eq_fold(c->ix->uri[keys[i].i], guess, stem))
-				return c->ix->uri[keys[i].i];
-	}
 	for (int i = lo; i < lo + n; i++) {
 		const char *uri = c->ix->uri[keys[i].i];
 		int s = score(c, uri, stem);
@@ -473,63 +500,90 @@ static const char *suffix_match(struct ctx *c, bool stem)
 			nbest++;
 		}
 	}
-	if (nbest != 1 || (best < 2 && nseen != 1))
+	if (nbest != 1 || best < min || (best < 2 && (stem || nseen != 1)))
 		return NULL;
-	learn(c, pick, best);
+	if (may_learn && best >= STRONG)
+		learn(c, pick, best);
 	return pick;
 }
 
 static char *resolve(struct ctx *c)
 {
-	const struct key *keys = c->ix->by_name;
-	const char *hit = NULL;
-	char full[PATH_LEN * 2];
-	struct stat st;
-	int lo, n;
+	char guess[PATH_LEN * 2], *r;
+	const char *hit;
+	bool mapped = !c->e.card && c->learned && !strncmp(c->e.path, c->fprefix, strlen(c->fprefix));
+	int min = mapped ? STRONG : 0;
 
 	split_entry(c);
-	if (c->e.card) {
-		n = range(keys, c->ix->n, fnv(c->fold[c->ncomp - 1]), &lo);
-		for (int i = lo; i < lo + n && !hit; i++)
-			if (!strcmp(c->ix->uri[keys[i].i], c->e.path))
-				hit = c->ix->uri[keys[i].i];
-		for (int i = lo; i < lo + n && !hit; i++)
-			if (path_eq_fold(c->ix->uri[keys[i].i], c->e.path, false))
-				hit = c->ix->uri[keys[i].i];
-		if (hit)
-			return strdup(hit);
-		snprintf(full, sizeof(full), "%s/%s", c->w->root, c->e.path);
-		if (c->w->sdfile && !stat(full, &st) && S_ISREG(st.st_mode)) {
-			snprintf(full, sizeof(full), "%s/%s", c->w->sdfile, c->e.path);
-			return strdup(full);
-		}
+	if (c->e.card && (r = at_card(c, c->e.path)))
+		return r;
+	if (mapped) {
+		snprintf(guess, sizeof(guess), "%s%s", c->cprefix, c->e.path + strlen(c->fprefix));
+		if ((r = at_card(c, guess)))
+			return r;
 	}
-	if ((hit = suffix_match(c, false)) || (hit = suffix_match(c, true)))
+	if ((hit = suffix_match(c, false, min, !c->e.card && !mapped)) || (hit = suffix_match(c, true, min, false)))
 		return strdup(hit);
 	return NULL;
 }
 
-static void push(struct m3u_result *r, int *cap, char *s)
+static const char *next_line(const char *p, char *line, size_t len)
 {
-	if (r->n == *cap) {
-		int nc = *cap ? *cap * 2 : 64;
-		char **v = realloc(r->uris, nc * sizeof(char *));
-		if (!v) {
-			free(s);
-			r->missing++;
-			return;
+	while (*p) {
+		const char *nl = strchr(p, '\n'), *s = p;
+		size_t n = nl ? (size_t)(nl - p) : strlen(p);
+
+		p = s + n + (nl ? 1 : 0);
+		while (n && (*s == ' ' || *s == '\t')) {
+			s++;
+			n--;
 		}
-		r->uris = v;
-		*cap = nc;
+		while (n && (s[n - 1] == '\r' || s[n - 1] == ' ' || s[n - 1] == '\t'))
+			n--;
+		if (n && s[0] != '#') {
+			snprintf(line, len, "%.*s", (int)(n < len ? n : len - 1), s);
+			return p;
+		}
 	}
-	r->uris[r->n++] = s;
+	return NULL;
+}
+
+static void learn_first(struct ctx *c, const char *text)
+{
+	char line[PATH_LEN];
+	int tries = 0;
+
+	for (const char *p = text; !c->learned && tries < LEARN_TRIES && (p = next_line(p, line, sizeof(line)));) {
+		if (!normalize(c->w, line, &c->e) || c->e.card)
+			continue;
+		tries++;
+		split_entry(c);
+		suffix_match(c, false, STRONG, true);
+	}
+}
+
+bool m3u_result_add(struct m3u_result *r, const char *s)
+{
+	char *p;
+
+	if (r->n == r->cap) {
+		int nc = r->cap ? r->cap * 2 : 64;
+		char **v = realloc(r->uris, nc * sizeof(char *));
+		if (!v)
+			return false;
+		r->uris = v;
+		r->cap = nc;
+	}
+	if ((!r->pool && !(r->pool = strpool_new())) || !(p = strpool_add(r->pool, s)))
+		return false;
+	r->uris[r->n++] = p;
+	return true;
 }
 
 int m3u_resolve_text(struct m3u_index *ix, const struct m3u_where *w, const char *text, struct m3u_result *out)
 {
 	struct ctx *c = calloc(1, sizeof(*c));
-	const char *p = text;
-	int cap = 0;
+	char line[PATH_LEN], *s;
 
 	memset(out, 0, sizeof(*out));
 	if (!c)
@@ -537,28 +591,12 @@ int m3u_resolve_text(struct m3u_index *ix, const struct m3u_where *w, const char
 	index_sort(ix);
 	c->ix = ix;
 	c->w = w;
-	while (*p && out->n < M3U_MAX) {
-		const char *nl = strchr(p, '\n');
-		size_t n;
-		char line[PATH_LEN], *s;
-
-		n = nl ? (size_t)(nl - p) : strlen(p);
-		while (n && (*p == ' ' || *p == '\t')) {
-			p++;
-			n--;
-		}
-		while (n && (p[n - 1] == '\r' || p[n - 1] == ' ' || p[n - 1] == '\t'))
-			n--;
-		if (n && p[0] != '#') {
-			snprintf(line, sizeof(line), "%.*s", (int)(n < sizeof(line) ? n : sizeof(line) - 1), p);
-			if (normalize(w, line, &c->e) && (s = resolve(c)))
-				push(out, &cap, s);
-			else
-				out->missing++;
-		}
-		if (!nl)
-			break;
-		p = nl + 1;
+	learn_first(c, text);
+	for (const char *p = text; out->n < M3U_MAX && (p = next_line(p, line, sizeof(line)));) {
+		s = normalize(w, line, &c->e) ? resolve(c) : NULL;
+		if (!s || !m3u_result_add(out, s))
+			out->missing++;
+		free(s);
 	}
 	free(c);
 	return out->n;
@@ -629,16 +667,11 @@ int m3u_import(struct m3u_index *ix, const char *root, const char *sdfile, const
 	return r;
 }
 
-void m3u_strv_free(char **v, int n)
-{
-	for (int i = 0; i < n; i++)
-		free(v[i]);
-	free(v);
-}
-
 void m3u_result_free(struct m3u_result *r)
 {
-	m3u_strv_free(r->uris, r->n);
+	if (r->pool)
+		strpool_free(r->pool);
+	free(r->uris);
 	memset(r, 0, sizeof(*r));
 }
 
@@ -694,27 +727,38 @@ bool m3u_write(const char *dir, const char *name, char *const *uris, int n, enum
 	return ok;
 }
 
-int m3u_read_entries(const char *path, char ***out)
+int m3u_read_entries(const char *path, struct m3u_result *out)
 {
 	FILE *f = fopen(path, "r");
-	char line[PATH_LEN], **v = NULL;
-	int n = 0, cap = 0;
+	char line[PATH_LEN];
 
-	*out = NULL;
+	memset(out, 0, sizeof(*out));
 	if (!f)
 		return -1;
 	while (fgets(line, sizeof(line), f)) {
 		line[strcspn(line, "\r\n")] = 0;
-		if (!line[0] || line[0] == '#')
-			continue;
-		if (n == cap) {
-			cap = cap ? cap * 2 : 64;
-			v = realloc(v, cap * sizeof(char *));
-		}
-		v[n++] = strdup(line);
+		if (line[0] && line[0] != '#' && !m3u_result_add(out, line))
+			out->missing++;
 	}
 	fclose(f);
-	*out = v;
+	return out->n;
+}
+
+int m3u_count(const char *path)
+{
+	FILE *f = fopen(path, "r");
+	char line[PATH_LEN];
+	bool start = true;
+	int n = 0;
+
+	if (!f)
+		return -1;
+	while (n < M3U_MAX && fgets(line, sizeof(line), f)) {
+		size_t len = strlen(line);
+		n += start && line[0] != '\n' && line[0] != '\r' && line[0] != '#';
+		start = len && line[len - 1] == '\n';
+	}
+	fclose(f);
 	return n;
 }
 
@@ -747,16 +791,14 @@ static int cmp_pos_key(const void *a, const void *b)
 	return r ? r : x->i - y->i;
 }
 
-int m3u_merge_new(char *const *have, int n_have, char *const *add, int n_add, const char *sdfile, char ***out)
+int m3u_merge_new(char *const *have, int n_have, char *const *add, int n_add, const char *sdfile, struct m3u_result *out)
 {
 	const char **keys = malloc((n_have + 1) * sizeof(char *));
 	struct pos_key *pk = malloc((n_add + 1) * sizeof(*pk));
 	bool *keep = calloc(n_add + 1, sizeof(bool));
-	char **v = calloc(n_add + 1, sizeof(char *));
-	int n = 0;
 
-	*out = v;
-	if (!keys || !pk || !keep || !v) {
+	memset(out, 0, sizeof(*out));
+	if (!keys || !pk || !keep) {
 		free(keys);
 		free(pk);
 		free(keep);
@@ -772,10 +814,10 @@ int m3u_merge_new(char *const *have, int n_have, char *const *add, int n_add, co
 		if ((!i || strcmp(pk[i].k, pk[i - 1].k)) && !bsearch(&pk[i].k, keys, n_have, sizeof(char *), cmp_str))
 			keep[pk[i].i] = true;
 	for (int i = 0; i < n_add; i++)
-		if (keep[i])
-			v[n++] = strdup(add[i]);
+		if (keep[i] && !m3u_result_add(out, add[i]))
+			out->missing++;
 	free(keys);
 	free(pk);
 	free(keep);
-	return n;
+	return out->n;
 }

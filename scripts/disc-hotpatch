@@ -6,9 +6,21 @@ for f in "$@"; do
 	f=${f#/}
 	src=output/target/$f
 	[ -f "$src" ] || { echo "no $src" >&2; exit 1; }
-	tag=$(sha256sum "$src" | cut -c1-12)
-	dst=/tmp/hot/$(echo "$f" | tr / _).$tag
+	sum=$(sha256sum "$src" | cut -c1-64)
+	dst=/tmp/hot/$(echo "$f" | tr / _).$(echo "$sum" | cut -c1-12)
 	scripts/disc-sh 'mkdir -p /tmp/hot' >/dev/null
-	scripts/disc-sh --push "$src" "$dst" | tail -1
-	scripts/disc-sh "chmod --reference=/$f $dst 2>/dev/null || chmod 755 $dst; while grep -q \" /$f \" /proc/mounts; do umount -l /$f || break; done; mount --bind $dst /$f && sha256sum /$f" | sed -n 2p
+	try=1
+	until out=$(scripts/disc-sh --push "$src" "$dst"); do
+		echo "$out" | tail -1 >&2
+		[ $try -lt 3 ] || { echo "$f: push failed $try times, not mounted" >&2; exit 1; }
+		try=$((try + 1))
+	done
+	echo "$out" | tail -1
+	out=$(scripts/disc-sh "if [ \"\$(sha256sum $dst | cut -c1-64)\" = $sum ]; then chmod --reference=/$f $dst 2>/dev/null || chmod 755 $dst; while grep -q \" /$f \" /proc/mounts; do umount -l /$f || break; done; mount --bind $dst /$f && sha256sum /$f; else echo \"$dst: wrong SHA-256 on the player\"; false; fi")
+	if ! echo "$out" | grep -q "^$sum  /$f\$" || ! echo "$out" | grep -qx '\[rc=0\]'; then
+		echo "$out" >&2
+		echo "$f: mount not confirmed" >&2
+		exit 1
+	fi
+	echo "$out" | sed -n 2p
 done

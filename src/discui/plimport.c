@@ -24,7 +24,7 @@ struct job {
 	enum mode mode;
 	bool open, automatic;
 	int status, n, missing;
-	char **added;
+	struct m3u_result added;
 };
 
 enum { ST_OK, ST_READ, ST_EMPTY, ST_EXISTS, ST_WRITE };
@@ -38,7 +38,8 @@ static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
 static struct job *queue, *done;
 static char *root, *sdfile, *db_path, *pl_dir;
-static int busy;
+static int busy, auto_busy, auto_done, auto_missing;
+static char auto_first[512];
 static bool recheck;
 static lv_timer_t *timer;
 static struct failed failed[MAX_FAILED];
@@ -53,47 +54,37 @@ static void job_free(struct job *j)
 {
 	free(j->path);
 	free(j->name);
-	m3u_strv_free(j->added, j->n);
+	m3u_result_free(&j->added);
 	free(j);
 }
 
 static void run(struct job *j, struct m3u_index *ix)
 {
-	struct m3u_result r;
-	char path[2600], **have = NULL;
-	int n_have;
+	struct m3u_result r, have;
+	char path[2600];
 
 	if (m3u_import(ix, root, sdfile, j->path, &r) < 0) {
 		j->status = ST_READ;
 		return;
 	}
 	j->missing = r.missing;
+	snprintf(path, sizeof(path), "%s/%s.m3u", pl_dir, j->name);
 	if (!r.n) {
 		j->status = ST_EMPTY;
-		m3u_result_free(&r);
-		return;
-	}
-	if (j->mode == MODE_MERGE) {
-		snprintf(path, sizeof(path), "%s/%s.m3u", pl_dir, j->name);
-		n_have = m3u_read_entries(path, &have);
-		j->n = m3u_merge_new(have, n_have < 0 ? 0 : n_have, r.uris, r.n, sdfile, &j->added);
-		m3u_strv_free(have, n_have < 0 ? 0 : n_have);
+	} else if (j->mode == MODE_MERGE) {
+		m3u_read_entries(path, &have);
+		j->n = m3u_merge_new(have.uris, have.n, r.uris, r.n, sdfile, &j->added);
+		m3u_result_free(&have);
 		if (j->n < 0)
 			j->n = 0;
-		j->status = !j->n || m3u_write(pl_dir, j->name, j->added, j->n, M3U_APPEND) ? ST_OK : ST_WRITE;
-		m3u_result_free(&r);
-		return;
-	}
-	j->n = r.n;
-	j->added = r.uris;
-	r.uris = NULL;
-	r.n = 0;
-	if (m3u_write(pl_dir, j->name, j->added, j->n, j->mode == MODE_NEW ? M3U_CREATE : M3U_REPLACE)) {
+		j->status = !j->n || m3u_write(pl_dir, j->name, j->added.uris, j->n, M3U_APPEND) ? ST_OK : ST_WRITE;
+	} else if (m3u_write(pl_dir, j->name, r.uris, r.n, j->mode == MODE_NEW ? M3U_CREATE : M3U_REPLACE)) {
+		j->n = r.n;
 		j->status = ST_OK;
 	} else {
-		snprintf(path, sizeof(path), "%s/%s.m3u", pl_dir, j->name);
 		j->status = j->mode == MODE_NEW && !access(path, F_OK) ? ST_EXISTS : ST_WRITE;
 	}
+	m3u_result_free(&r);
 }
 
 static void *worker(void *arg)
@@ -127,22 +118,39 @@ static void *worker(void *arg)
 	return NULL;
 }
 
-static void enqueue(const char *path, const char *name, enum mode mode, bool open, bool automatic)
+static struct job *job_new(const char *path, const char *name, enum mode mode, bool open, bool automatic)
 {
-	struct job *j = calloc(1, sizeof(*j)), **tail;
+	struct job *j = calloc(1, sizeof(*j));
 
 	j->path = strdup(path);
 	j->name = strdup(name);
 	j->mode = mode;
 	j->open = open;
 	j->automatic = automatic;
-	busy++;
+	return j;
+}
+
+static void submit(struct job *list)
+{
+	struct job **tail;
+
+	if (!list)
+		return;
+	for (struct job *j = list; j; j = j->next) {
+		busy++;
+		auto_busy += j->automatic;
+	}
 	pthread_mutex_lock(&mu);
 	for (tail = &queue; *tail; tail = &(*tail)->next)
 		;
-	*tail = j;
+	*tail = list;
 	pthread_cond_signal(&cv);
 	pthread_mutex_unlock(&mu);
+}
+
+static void enqueue(const char *path, const char *name, enum mode mode, bool open)
+{
+	submit(job_new(path, name, mode, open, false));
 }
 
 static const char *songs(int n)
@@ -210,16 +218,17 @@ static void forget_failed(void)
 	n_failed = 0;
 }
 
-static void queue_append(char *const *entries, int n)
+static void queue_append(const struct m3u_result *entries)
 {
-	char **uris = calloc(n + 1, sizeof(char *));
+	struct m3u_result uris = { 0 };
+	char buf[4200];
 
-	for (int i = 0; i < n; i++) {
-		uris[i] = malloc(strlen(entries[i]) + 8);
-		sprintf(uris[i], "%s%s", entries[i][0] == '/' ? "file://" : "", entries[i]);
+	for (int i = 0; i < entries->n; i++) {
+		snprintf(buf, sizeof(buf), "%s%s", entries->uris[i][0] == '/' ? "file://" : "", entries->uris[i]);
+		m3u_result_add(&uris, buf);
 	}
-	mpdc_append_uris(uris, n);
-	m3u_strv_free(uris, n);
+	mpdc_append_uris(uris.uris, uris.n);
+	m3u_result_free(&uris);
 }
 
 static void finish(struct job *j)
@@ -228,7 +237,7 @@ static void finish(struct job *j)
 		return;
 	if (!strcmp(j->name, app_loaded_playlist())) {
 		if (j->mode == MODE_MERGE)
-			queue_append(j->added, j->n);
+			queue_append(&j->added);
 		else
 			mpdc_set_origin("");
 	}
@@ -240,8 +249,8 @@ static void finish(struct job *j)
 void plimport_poll(void)
 {
 	struct job *list, *next;
-	char msg[700], first[512] = "";
-	int imported = 0, missing = 0, o;
+	char msg[700];
+	int o;
 
 	pthread_mutex_lock(&mu);
 	list = done;
@@ -250,24 +259,26 @@ void plimport_poll(void)
 	for (struct job *j = list; j; j = next) {
 		next = j->next;
 		busy--;
+		auto_busy -= j->automatic;
 		finish(j);
 		if (!j->automatic) {
 			manual_result(j);
 		} else if (j->status == ST_OK) {
-			if (!imported++)
-				snprintf(first, sizeof(first), "%s", j->name);
-			missing += j->missing;
+			if (!auto_done++)
+				snprintf(auto_first, sizeof(auto_first), "%s", j->name);
+			auto_missing += j->missing;
 		} else if (j->status == ST_EMPTY || j->status == ST_READ) {
 			remember_failed(j->path);
 		}
 		job_free(j);
 	}
-	if (imported) {
-		o = imported == 1 ? snprintf(msg, sizeof(msg), "Imported playlist \"%s\" from the card", first)
-				  : snprintf(msg, sizeof(msg), "Imported %d playlists from the card", imported);
-		if (missing && o > 0 && (size_t)o < sizeof(msg))
-			snprintf(msg + o, sizeof(msg) - o, " (%d %s not found)", missing, songs(missing));
+	if (auto_done && !auto_busy) {
+		o = auto_done == 1 ? snprintf(msg, sizeof(msg), "Imported playlist \"%s\" from the card", auto_first)
+				   : snprintf(msg, sizeof(msg), "Imported %d playlists from the card", auto_done);
+		if (auto_missing && o > 0 && (size_t)o < sizeof(msg))
+			snprintf(msg + o, sizeof(msg) - o, " (%d %s not found)", auto_missing, songs(auto_missing));
 		ui_toast(msg);
+		auto_done = auto_missing = 0;
 	}
 	if (list && !busy && recheck) {
 		recheck = false;
@@ -318,6 +329,7 @@ static bool has(char **names, int n, const char *name)
 static void auto_check(lv_timer_t *t)
 {
 	char dir[2100], path[2400], **names = NULL;
+	struct job *list = NULL, **tail = &list;
 	struct cand *c = NULL;
 	struct dirent *e;
 	int n = 0, n_names;
@@ -352,11 +364,12 @@ static void auto_check(lv_timer_t *t)
 		for (int i = 0; i < n; i++)
 			if ((!i || strcmp(c[i].name, c[i - 1].name)) && c[i].name[0] && !strpbrk(c[i].name, "\r\n") &&
 			    !has(names, n_names, c[i].name) && !failed_before(c[i].file))
-				enqueue(c[i].file, c[i].name, MODE_NEW, false, true);
+				tail = &(*tail = job_new(c[i].file, c[i].name, MODE_NEW, false, true))->next;
 		for (int i = 0; i < n_names; i++)
 			free(names[i]);
 		free(names);
 	}
+	submit(list);
 	for (int i = 0; i < n; i++)
 		free(c[i].file);
 	free(c);
@@ -375,9 +388,9 @@ static void exists_picked(int idx, void *ctx)
 {
 	(void)ctx;
 	if (idx == 1)
-		enqueue(ask.path, ask.name, MODE_MERGE, ask.open, false);
+		enqueue(ask.path, ask.name, MODE_MERGE, ask.open);
 	else if (idx == 2)
-		enqueue(ask.path, ask.name, MODE_REPLACE, ask.open, false);
+		enqueue(ask.path, ask.name, MODE_REPLACE, ask.open);
 }
 
 static void start(bool open)
@@ -400,7 +413,7 @@ static void start(bool open)
 		free(names[i]);
 	free(names);
 	if (!exists) {
-		enqueue(ask.path, ask.name, MODE_NEW, open, false);
+		enqueue(ask.path, ask.name, MODE_NEW, open);
 		return;
 	}
 	snprintf(msg, sizeof(msg), "\"%s\" already exists", ask.name);

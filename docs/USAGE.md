@@ -74,7 +74,8 @@ This page shows how to use the UI, the buttons, the settings, the network, Bluet
   - Replace: the songs of the file replace the playlist.
 - The player finds the songs also when the file was made on a computer or a phone:
   - Paths can be relative to the `.m3u` file, or absolute: `C:\Music\…`, `\\server\share\…`, `/home/…`, `/Users/…`, `/storage/…`, `file:///…` URLs.
-  - The player compares the end of each path with the songs in the library. The file name must agree, and if more songs have that file name, also the folders above it. Letter case and accents are not important.
+  - The player compares the end of each path with the songs in the library. The file name must agree, and if more songs have that file name, also the folders above it. Letter case and accents count only when two songs differ in nothing else.
+  - When a file name and the two folders above it agree, the player learns where the music folder of the computer is on the card and looks there first for the next songs. A song in another folder must then agree in the file name and two folders.
   - If no song has that file name, the player tries the name without the extension (a `.flac` file in the playlist finds the `.mp3` copy on the card).
   - A song on the card that is not yet in the library stays in the playlist by its path.
   - Lines with web addresses (`http://…`) are ignored. The player has no network playback.
@@ -146,7 +147,7 @@ Settings → About shows:
 - The player mounts the microSD card read-only at `/media/sd`.
 - For the formats, refer to [README](../README.md#status).
 - The player plays PCM from 32 kHz to 384 kHz. MPD resamples other rates to 44.1 kHz.
-- The player does not show M3U files on the microSD card.
+- Folders shows M3U files to import. Refer to [Playlists from .m3u files](#playlists-from-m3u-files).
 - The library is the MPD database in `/usr/data/discfw/mpd/`.
 - `lib.scan` sets when MPD scans: when the microSD card changes (default), at each mount, or only manually.
 - Scans run at low priority. No scan runs while the microSD card is out of the player.

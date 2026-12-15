@@ -21,6 +21,8 @@ static const char *const library[] = {
 	"Lib/Y/Album Two/01.flac",
 	"Other/Y/Album Two/01.flac",
 	"\xd0\xa0\xd1\x83\xd1\x81\xd1\x81\xd0\xba\xd0\xb0\xd1\x8f \xd0\xbc\xd1\x83\xd0\xb7\xd1\x8b\xd0\xba\xd0\xb0/\xd0\x9f\xd0\xb5\xd1\x81\xd0\xbd\xd1\x8f \xd0\xbf\xd1\x80\xd0\xbe \xd0\xb7\xd0\xb8\xd0\xbc\xd1\x83.mp3",
+	"Arena/2023 Tour/CD2/05. Solomon.mp3",
+	"Twins/Album/S\xc3\xa5ng.mp3",
 };
 
 static char root[256], sdfile[] = "/run/sdfile";
@@ -113,6 +115,26 @@ static void test_learning(struct m3u_index *ix)
 	m3u_result_free(&r);
 }
 
+static void test_mapped(struct m3u_index *ix)
+{
+	struct m3u_result r;
+
+	resolve(ix, "Playlists",
+		"/pc/Music/Arena/2019 Live/CD2/05. Solomon.mp3\n"
+		"/pc/Music/Pop/Solo/Unique Song.mp3\n"
+		"/pc/Music/Twins/Album/Sang.mp3\n"
+		"/pc/Music/Pop/Other Album/Unique Song.mp3\n"
+		"/pc/Music/Mix/Track.flac\n",
+		&r);
+	CHECK(r.n == 3 && r.missing == 2);
+	CHECK(r.n == 3 && !strcmp(r.uris[0], library[6]));
+	CHECK(r.n == 3 && !strcmp(r.uris[1], "/run/sdfile/Twins/Album/Sang.mp3"));
+	CHECK(r.n == 3 && !strcmp(r.uris[2], library[7]));
+	m3u_result_free(&r);
+	CHECK(!strcmp(one(ix, "../Twins/Album/Sang.mp3"), "/run/sdfile/Twins/Album/Sang.mp3"));
+	CHECK(!strcmp(one(ix, "/x/Track.flac"), "(missing)"));
+}
+
 static size_t to_cp1251(const char *s, char *out)
 {
 	const unsigned char *p = (const unsigned char *)s;
@@ -165,8 +187,9 @@ static void test_files(struct m3u_index *ix)
 
 static void test_write(void)
 {
-	char dir[300], path[400], **v;
+	char dir[300], path[400];
 	char *a[] = { "A/1.flac", "file:///run/sdfile/U/2.flac" }, *b[] = { "B/3.flac" };
+	struct m3u_result v;
 	int n;
 
 	snprintf(dir, sizeof(dir), "%s/pl", root);
@@ -175,16 +198,21 @@ static void test_write(void)
 	CHECK(m3u_write(dir, "Road Trip", a, 2, M3U_CREATE));
 	CHECK(!m3u_write(dir, "Road Trip", b, 1, M3U_CREATE));
 	n = m3u_read_entries(path, &v);
-	CHECK(n == 2 && !strcmp(v[0], "A/1.flac") && !strcmp(v[1], "/run/sdfile/U/2.flac"));
-	m3u_strv_free(v, n);
+	CHECK(n == 2 && !strcmp(v.uris[0], "A/1.flac") && !strcmp(v.uris[1], "/run/sdfile/U/2.flac"));
+	m3u_result_free(&v);
 	CHECK(m3u_write(dir, "Road Trip", b, 1, M3U_APPEND));
 	n = m3u_read_entries(path, &v);
-	CHECK(n == 3 && !strcmp(v[2], "B/3.flac"));
-	m3u_strv_free(v, n);
+	CHECK(n == 3 && !strcmp(v.uris[2], "B/3.flac"));
+	m3u_result_free(&v);
 	CHECK(m3u_write(dir, "Road Trip", b, 1, M3U_REPLACE));
 	n = m3u_read_entries(path, &v);
-	CHECK(n == 1 && !strcmp(v[0], "B/3.flac"));
-	m3u_strv_free(v, n);
+	CHECK(n == 1 && !strcmp(v.uris[0], "B/3.flac"));
+	m3u_result_free(&v);
+	CHECK(m3u_read_entries("/nonexistent/x.m3u", &v) == -1 && !v.n && !v.uris);
+	snprintf(path, sizeof(path), "%s/count.m3u", dir);
+	write_file(path, "#EXTM3U\nA/1.flac\n\n\r\nB/2.flac\r\n#x\nC/3.flac", 41);
+	CHECK(m3u_count(path) == 3);
+	CHECK(m3u_count("/nonexistent/x.m3u") == -1);
 	snprintf(path, sizeof(path), "%s/Road Trip.m3u.new", dir);
 	CHECK(access(path, F_OK));
 	CHECK(!m3u_write(dir, "a/b", b, 1, M3U_CREATE));
@@ -195,11 +223,13 @@ static void test_merge(void)
 {
 	char *have[] = { "A/1.flac", "/run/sdfile/U/2.flac" };
 	char *add[] = { "U/2.flac", "B/3.flac", "B/3.flac", "A/1.flac", "C/4.flac", "file:///run/sdfile/C/4.flac" };
-	char **v;
+	struct m3u_result v;
 	int n = m3u_merge_new(have, 2, add, 6, sdfile, &v);
 
-	CHECK(n == 2 && !strcmp(v[0], "B/3.flac") && !strcmp(v[1], "C/4.flac"));
-	m3u_strv_free(v, n);
+	CHECK(n == 2 && !strcmp(v.uris[0], "B/3.flac") && !strcmp(v.uris[1], "C/4.flac"));
+	m3u_result_free(&v);
+	CHECK(m3u_merge_new(have, 2, have, 2, sdfile, &v) == 0);
+	m3u_result_free(&v);
 }
 
 static void test_names(void)
@@ -227,11 +257,18 @@ int main(void)
 	mkdir(path, 0755);
 	snprintf(path, sizeof(path), "%s/Unscanned/new.flac", root);
 	write_file(path, "x", 1);
+	snprintf(path, sizeof(path), "%s/Twins", root);
+	mkdir(path, 0755);
+	snprintf(path, sizeof(path), "%s/Twins/Album", root);
+	mkdir(path, 0755);
+	snprintf(path, sizeof(path), "%s/Twins/Album/Sang.mp3", root);
+	write_file(path, "x", 1);
 
 	ix = make_index();
 	CHECK(m3u_index_size(ix) == (int)(sizeof(library) / sizeof(*library)) - 1);
 	test_paths(ix);
 	test_learning(ix);
+	test_mapped(ix);
 	test_files(ix);
 	m3u_index_free(ix);
 	test_write();
