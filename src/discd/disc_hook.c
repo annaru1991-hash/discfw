@@ -41,8 +41,10 @@ static int on_hw_params(snd_pcm_hook_t *hook)
 
 static int on_release(snd_pcm_hook_t *hook)
 {
+	char reply[128];
+
 	(void)hook;
-	discd_request("release\n", NULL, 0, 2000);
+	discd_request("release\n", reply, sizeof(reply), 2000);
 	return 0;
 }
 

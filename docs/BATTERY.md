@@ -18,12 +18,12 @@ The conditions were the same for the 2 firmwares:
 
 ## Why the stock firmware uses more current
 
-1. **The DAC stays on for 5 minutes after playback stops: +22 mA.** The delay is fixed in the code of FiiO's player. While the DAC is on, also during playback, the stock firmware polls the DAC approximately 30 times each second. discfw does not poll the DAC. It powers down the DAC after the time in `dac_off_s` of the power profile ([USAGE.md](USAGE.md#battery-and-power)). On discfw, the DAC on costs only 8 mA (74 mA against 66 mA). The cause of this difference is not known. The polls are one possible cause.
+1. **The DAC stays on for 5 minutes after playback stops: +22 mA.** The delay is fixed in the code of FiiO's player. discfw powers down the DAC after the time in `dac_off_s` of the power profile ([USAGE.md](USAGE.md#battery-and-power)). On discfw, the DAC on costs only 8 mA (74 mA against 66 mA). The cause of this difference is not known. The DAC health checks are probably not the cause ([DAC health checks](#dac-health-checks)).
 2. **Bluetooth is always discoverable and listens for connections each 160 ms: approximately 8 mA.** With Bluetooth off, the stock firmware used 8 mA less. discfw listens each 1.28 s, which is the Bluetooth default. discfw is discoverable only in Bluetooth receiver mode.
 3. **The DAC power supply always stays on: approximately 9 mA, estimated.** The "DAC off" state of the stock firmware is a low-power mode, and the DAC power supply stays on. discfw closes the DAC driver, and the driver then turns off the supply. This is probably the cause of the remaining difference, but there was no separate measurement. Refer to [DAC power-down](#dac-power-down).
 4. **The screen comes on for approximately 60 s each time you connect or disconnect USB: approximately +40 mA during that minute.** discfw turns on the screen only when you push a button.
 
-During playback, the difference is 12 mA. There was no more analysis of this difference. It includes the Bluetooth current and the polls of the DAC. Also, the decoder threads of the stock player used approximately 8.7 % of 1 CPU core. discfw used approximately 2 %.
+During playback, the difference is 12 mA. There was no more analysis of this difference. It includes the Bluetooth current and the DAC health checks. Also, the decoder threads of the stock player used approximately 8.7 % of 1 CPU core. discfw used approximately 2 %.
 
 ## DAC power-down
 
@@ -43,6 +43,12 @@ The driver has 3 methods to power down the DAC:
 - The 9 mA has no separate measurement. On the stock firmware, this measurement must change PB08 while FiiO's player controls the DAC. This test was not done. On discfw, a test can compare `_IO(0x2f)` with a close.
 
 For the driver data, refer to [STOCK_KERNEL.md](STOCK_KERNEL.md#dac-cs43131-driver).
+
+## DAC health checks
+
+While the DAC is on, FiiO's player does a health check of the 2 DAC chips each second, also during playback. It does the checks only when the output is the DAC. Each check reads 7 registers of each chip on I2C-3, thus 14 reads each second. On discfw, 1 read caused 2 interrupts. Thus, the checks cause approximately 28 interrupts each second. The test of the stock firmware showed approximately 30 interrupts each second on I2C-3, and they stopped when the player powered down the DAC.
+
+discfw does not do these checks. With the DAC on, I2C-3 had 0 interrupts in 20 s. The checks are probably not the cause of the 14 mA difference in DAC current (22 mA against 8 mA). The stock UI program wakes the CPU approximately 450 times each second, but when it was frozen, the current changed by 3 mA or less.
 
 ## Wi-Fi without a link
 
