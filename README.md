@@ -7,21 +7,21 @@
 
 Open-source firmware for the [FiiO Snowsky Disc](https://www.fiio.com/disc) music player, with better performance and a longer battery life.
 
-discfw replaces all of the user space on the player. It runs on the stock boot loader and the stock Linux 4.4 kernel from FiiO, and it does not change them. [Buildroot](https://buildroot.org/) builds discfw from the source code.
+discfw replaces all of the user space on the player. It runs on the stock boot loader and the stock Linux 4.4 kernel from FiiO. [Buildroot](https://buildroot.org/) builds discfw from the source code.
 
 Primary features:
 
+- Longer battery life: 11% less current during playback, and 21–30% less when playback stops ([why](docs/BATTERY.md)).
 - Music playback with [MPD](https://www.musicpd.org/): gapless, with no delay before a track starts. ReplayGain, 5 play orders, and resume at the same position after power-on.
-- Crossfade, with an option to play the next track of the same album gapless. With MixRamp, the next song starts where the current song becomes quiet and the next song becomes loud. The player measures the songs during playback.
+- Crossfade, with an option to play the next track of the same album gapless. With MixRamp, the next song starts where the current song becomes quiet and the next song becomes loud.
 - Folders and library: play through folders, search, and lists of artists, albums, songs, genres, composers, years, recently added songs and hi-res songs.
-- Playlists and a queue with album or folder headers and sort presets. A queue with the full library opens immediately. `.m3u` playlists from the card, also with paths from a computer or a phone.
+- Playlists and a queue with album or folder headers and sort presets. A queue with the full library opens immediately. `.m3u` playlists from the card.
 - A new touch UI: a lock screen, quick controls, 4 cover styles and 9 accent colors. It is fast, also with a collection of approximately 55k songs.
 - Fast start: the UI is on the screen approximately 5 s after the kernel starts.
 - Equalizer: AutoEQ presets, a 10-band graphic equalizer and a parametric equalizer. A different preset for each output, each headphone jack and each set of Bluetooth headphones.
 - Outputs: 3.5 mm and 4.4 mm jacks, S/PDIF on the 3.5 mm jack, and an external USB DAC on the USB-C port.
 - When you connect an external USB DAC, the sound moves to it. It keeps its own volume and EQ preset. Its buttons control the player. You can connect it through a USB hub. A USB-C hub with Power Delivery and a charger also charges the player.
 - Bluetooth headphones: SBC up to XQ+, AAC, aptX, aptX HD and LDAC, with a codec for each set of headphones. The battery level, the buttons and the absolute volume of the headphones.
-- Longer battery life: 11 % less current during playback, and 21–30 % less when playback stops ([why](docs/BATTERY.md)).
 - Battery: power profiles for battery power and for the charger, a charge limit of 50–100 % that you can skip 1 time, a lower charge current and a temperature limit.
 - Power-off at low battery, idle power-off and a sleep timer.
 - Modes: USB storage, USB DAC, Bluetooth receiver, AirPlay 2 receiver and RTP receiver (a stream from PipeWire on a PC).
