@@ -2,7 +2,8 @@ use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
 
 use discfw_flasher_core::image::{self, Flavor, Image};
@@ -16,6 +17,39 @@ use slint::{ComponentHandle, Model, SharedString, Timer, TimerMode, VecModel};
 slint::include_modules!();
 
 const LOG_LINES: usize = 2000;
+const SCAN_EVERY: Duration = Duration::from_millis(700);
+
+struct Scan {
+    maskrom: usize,
+    speed: String,
+    ports: Vec<String>,
+    #[cfg(windows)]
+    driver: discfw_flasher_core::platform::winusb::DriverState,
+}
+
+fn scan() -> Scan {
+    let devs = usb::devices();
+    Scan {
+        maskrom: devs.len(),
+        speed: devs.first().map(usb::describe).unwrap_or_default(),
+        ports: console::find_ports().into_iter().map(|p| p.name).collect(),
+        #[cfg(windows)]
+        driver: discfw_flasher_core::platform::winusb::driver_state(),
+    }
+}
+
+fn spawn_scanner(wanted: Arc<AtomicBool>) -> mpsc::Receiver<Scan> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        loop {
+            if wanted.load(Ordering::Relaxed) && tx.send(scan()).is_err() {
+                return;
+            }
+            std::thread::sleep(SCAN_EVERY);
+        }
+    });
+    rx
+}
 
 #[derive(Default)]
 struct Shared {
@@ -55,12 +89,14 @@ struct Flasher {
     fetching: Option<Reporter>,
     shared: Arc<Mutex<Shared>>,
     result: Option<Result<String, (String, bool)>>,
-    last_poll: Instant,
+    scans: mpsc::Receiver<Scan>,
+    scan_wanted: Arc<AtomicBool>,
     clipboard: Option<arboard::Clipboard>,
 }
 
 impl Flasher {
     fn new(log_model: Rc<VecModel<SharedString>>) -> Self {
+        let scan_wanted = Arc::new(AtomicBool::new(true));
         Flasher {
             screen: Screen::Home,
             action: Action::Install,
@@ -88,7 +124,8 @@ impl Flasher {
             fetching: None,
             shared: Arc::default(),
             result: None,
-            last_poll: Instant::now() - Duration::from_secs(10),
+            scans: spawn_scanner(scan_wanted.clone()),
+            scan_wanted,
             clipboard: None,
         }
     }
@@ -150,29 +187,24 @@ impl Flasher {
                     Ok(()) => ("WinUSB driver installed.".into(), Tone::Ok),
                     Err(e) => (e, Tone::Danger),
                 });
-                self.last_poll = Instant::now() - Duration::from_secs(10);
                 changed = true;
             }
         }
         while self.log.len() > LOG_LINES {
             self.log.pop_front();
         }
-        if matches!(self.screen, Screen::Home | Screen::Connect) && self.last_poll.elapsed() > Duration::from_millis(700) {
-            self.last_poll = Instant::now();
-            let devs = usb::devices();
-            let speed = devs.first().map(usb::describe).unwrap_or_default();
-            let ports: Vec<String> = console::find_ports().into_iter().map(|p| p.name).collect();
+        let scanning = matches!(self.screen, Screen::Home | Screen::Connect);
+        self.scan_wanted.store(scanning, Ordering::Relaxed);
+        if let Some(s) = self.scans.try_iter().last().filter(|_| scanning) {
             #[cfg(windows)]
-            let driver = discfw_flasher_core::platform::winusb::driver_state();
-            #[cfg(windows)]
-            if driver != self.driver {
-                self.driver = driver;
+            if s.driver != self.driver {
+                self.driver = s.driver;
                 changed = true;
             }
-            if devs.len() != self.maskrom || ports != self.ports || speed != self.maskrom_speed {
-                self.maskrom = devs.len();
-                self.maskrom_speed = speed;
-                self.ports = ports;
+            if s.maskrom != self.maskrom || s.ports != self.ports || s.speed != self.maskrom_speed {
+                self.maskrom = s.maskrom;
+                self.maskrom_speed = s.speed;
+                self.ports = s.ports;
                 changed = true;
             }
         }
