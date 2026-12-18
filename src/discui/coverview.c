@@ -21,6 +21,9 @@ struct cv {
 	lv_point_t down;
 	bool closed, tap_ok, synced;
 	int64_t scroll_at, hold_until;
+	int angle;
+	lv_timer_t *spin;
+	bool spin_on;
 };
 
 static struct cv *open_cv;
@@ -236,7 +239,41 @@ static void update_cover(struct cv *v)
 {
 	const lv_image_dsc_t *c = cover_current();
 
-	lv_image_set_src(v->img, c ? c : cover_placeholder());
+	c = c ? c : cover_placeholder();
+	lv_image_set_src(v->img, c);
+	lv_image_set_pivot(v->img, c->header.w / 2, c->header.h / 2);
+}
+
+static void spin_cb(lv_timer_t *t)
+{
+	struct cv *v = lv_timer_get_user_data(t);
+	int fps = set_get_int("ui.anim_fps");
+
+	if (v->spin_on && v->page == 0 && app.mpd.state == PS_PLAY && app.sys.screen_on) {
+		v->angle = (v->angle + 2000 / (fps > 0 ? fps : 10)) % 3600;
+		lv_image_set_rotation(v->img, v->angle);
+	}
+}
+
+static void toggle_spin(lv_event_t *e)
+{
+	struct cv *v = lv_event_get_user_data(e);
+	int fps = set_get_int("ui.anim_fps");
+
+	v->spin_on = !v->spin_on;
+	if (v->spin_on) {
+		if (!v->spin)
+			v->spin = lv_timer_create(spin_cb, 1000 / (fps > 0 ? fps : 10), v);
+		ui_toast("Vinyl spin on");
+	} else {
+		if (v->spin) {
+			lv_timer_delete(v->spin);
+			v->spin = NULL;
+		}
+		v->angle = 0;
+		lv_image_set_rotation(v->img, 0);
+		ui_toast("Vinyl spin off");
+	}
 }
 
 static void on_event(uint32_t evs, void *ctx)
@@ -345,6 +382,10 @@ static void cv_closed(void *ctx)
 		lv_timer_delete(v->timer);
 		v->timer = NULL;
 	}
+	if (v->spin) {
+		lv_timer_delete(v->spin);
+		v->spin = NULL;
+	}
 	if (open_cv == v)
 		open_cv = NULL;
 }
@@ -355,6 +396,8 @@ static void cv_delete(lv_event_t *e)
 
 	if (v->timer)
 		lv_timer_delete(v->timer);
+	if (v->spin)
+		lv_timer_delete(v->spin);
 	if (open_cv == v)
 		open_cv = NULL;
 	free(v);
@@ -407,6 +450,7 @@ void coverview_open(int page)
 	lv_obj_set_scrollable(v->t0, false);
 	lv_obj_set_scrollable(v->t1, false);
 	tap_handlers(v->t0, v);
+	lv_obj_add_event_cb(v->t0, toggle_spin, LV_EVENT_LONG_PRESSED, v);
 
 	v->img = lv_image_create(v->t0);
 	lv_obj_center(v->img);
