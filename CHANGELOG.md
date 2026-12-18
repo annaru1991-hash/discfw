@@ -4,12 +4,11 @@
 
 - USB keyboard and mouse. The mouse shows a pointer: the left button operates as a finger, the right button and the side back button go back, the wheel scrolls. The keyboard types in text fields, the arrow keys scroll lists, Esc goes back. Media keys control playback, also without a USB DAC.
 - Playlists from `.m3u` and `.m3u8` files. The player imports the files in the `Playlists` folder of the card automatically. Tap a file in Folders to import it from other folders. Paths from a computer or a phone are adjusted to the songs on the card.
+- Folders, songs and playlists have icons in different colors.
 
 ### Fixed
 
 ### Misc
-
-- Folders: folders, songs and playlists have icons in different colors.
 
 ## [1.0.1] - 2026-12-12 
 
