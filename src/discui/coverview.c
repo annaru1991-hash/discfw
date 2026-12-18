@@ -147,6 +147,7 @@ static void set_page(struct cv *v, int p, bool anim)
 	v->page = p;
 	lv_tileview_set_tile_by_index(v->tv, p, 0, anim ? LV_ANIM_ON : LV_ANIM_OFF);
 	style_dots(v);
+	spin_dots(v);
 	update_timer(v);
 	if (p == 1)
 		follow(v, true);
@@ -232,6 +233,7 @@ static void update_lyrics(struct cv *v)
 		lv_obj_set_hidden(v->t1, true);
 		lv_obj_set_hidden(v->dots, true);
 	}
+	spin_dots(v);
 	update_timer(v);
 }
 
@@ -255,6 +257,11 @@ static void spin_cb(lv_timer_t *t)
 	}
 }
 
+static void spin_dots(struct cv *v)
+{
+	lv_obj_set_hidden(v->dots, (v->spin_on && v->page == 0) || !has_lyrics(v));
+}
+
 static void toggle_spin(lv_event_t *e)
 {
 	struct cv *v = lv_event_get_user_data(e);
@@ -274,6 +281,7 @@ static void toggle_spin(lv_event_t *e)
 		lv_image_set_rotation(v->img, 0);
 		ui_toast("Vinyl spin off");
 	}
+	spin_dots(v);
 }
 
 static void on_event(uint32_t evs, void *ctx)
