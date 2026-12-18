@@ -26,6 +26,8 @@ struct cv {
 	bool spin_on;
 };
 
+static void spin_dots(struct cv *v);
+
 static struct cv *open_cv;
 
 static int64_t now(void)
