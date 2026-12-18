@@ -144,10 +144,56 @@ static void player_call(GDBusConnection *c, const gchar *sender, const gchar *pa
 
 static const GDBusInterfaceVTable player_vtable = { .method_call = player_call };
 
+/* Track info for AVRCP: BlueZ answers GetElementAttributes from Metadata and sends
+ * TRACK_CHANGED when it changes, so car stereos and headsets can show the song. */
+static void add_metadata(GVariantBuilder *b)
+{
+	struct mpd_connection *c = mpdc();
+	struct mpd_status *st = c ? mpd_run_status(c) : NULL;
+	struct mpd_song *s = c ? mpd_run_current_song(c) : NULL;
+	GVariantBuilder m, artists;
+	const char *title, *artist, *album, *track;
+
+	if (st) {
+		g_variant_builder_add(b, "{sv}", "Position",
+				      g_variant_new_int64((gint64)mpd_status_get_elapsed_ms(st) * 1000));
+		mpd_status_free(st);
+	}
+	if (!s) {
+		mpdc_report("currentsong");
+		return;
+	}
+	title = mpd_song_get_tag(s, MPD_TAG_TITLE, 0);
+	if (!title) {
+		const char *uri = mpd_song_get_uri(s), *slash = strrchr(uri, '/');
+		title = slash ? slash + 1 : uri;
+	}
+	artist = mpd_song_get_tag(s, MPD_TAG_ARTIST, 0);
+	if (!artist)
+		artist = mpd_song_get_tag(s, MPD_TAG_ALBUM_ARTIST, 0);
+	album = mpd_song_get_tag(s, MPD_TAG_ALBUM, 0);
+	track = mpd_song_get_tag(s, MPD_TAG_TRACK, 0);
+
+	g_variant_builder_init(&m, G_VARIANT_TYPE("a{sv}"));
+	g_variant_builder_add(&m, "{sv}", "xesam:title", g_variant_new_string(title));
+	g_variant_builder_init(&artists, G_VARIANT_TYPE("as"));
+	g_variant_builder_add(&artists, "s", artist ? artist : "");
+	g_variant_builder_add(&m, "{sv}", "xesam:artist", g_variant_builder_end(&artists));
+	g_variant_builder_add(&m, "{sv}", "xesam:album", g_variant_new_string(album ? album : ""));
+	if (track && atoi(track) > 0)
+		g_variant_builder_add(&m, "{sv}", "xesam:trackNumber", g_variant_new_int32(atoi(track)));
+	if (mpd_song_get_duration_ms(s))
+		g_variant_builder_add(&m, "{sv}", "mpris:length",
+				      g_variant_new_int64((gint64)mpd_song_get_duration_ms(s) * 1000));
+	g_variant_builder_add(b, "{sv}", "Metadata", g_variant_builder_end(&m));
+	mpd_song_free(s);
+}
+
 static void add_status(GVariantBuilder *b)
 {
 	g_variant_builder_add(b, "{sv}", "PlaybackStatus",
 			      g_variant_new_string(sys.play == PS_PLAY ? "Playing" : sys.play == PS_PAUSE ? "Paused" : "Stopped"));
+	add_metadata(b);
 }
 
 static void call_done(GObject *src, GAsyncResult *res, gpointer data)

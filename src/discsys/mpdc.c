@@ -76,6 +76,8 @@ void mpdc_refresh(void)
 	struct mpd_connection *c = mpdc();
 	struct mpd_status *s;
 	enum play_state prev = sys.play;
+	static int prev_song = -2;
+	int song;
 
 	if (!c || !(s = mpd_run_status(c))) {
 		mpdc_report("status");
@@ -94,6 +96,7 @@ void mpdc_refresh(void)
 	default:
 		sys.play = PS_UNKNOWN;
 	}
+	song = mpd_status_get_song_id(s);
 	int vol = mpd_status_get_volume(s);
 	bool err = mpd_status_get_error(s) != NULL;
 	mpd_status_free(s);
@@ -102,6 +105,9 @@ void mpdc_refresh(void)
 	if (prev != sys.play) {
 		output_on_play(prev, err);
 		power_on_play_state();
+	}
+	if (prev != sys.play || song != prev_song) {
+		prev_song = song;
 		bt_play_state();
 	}
 }
