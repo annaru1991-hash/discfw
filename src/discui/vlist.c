@@ -220,6 +220,10 @@ static void render(struct vl *vl, struct row *r, int idx, int width)
 	lv_label_set_long_mode(r->text, text_mode(d.active || d.header));
 	lv_label_set_text(r->icon, d.icon ? d.icon : "");
 	lv_obj_set_hidden(r->icon, !d.icon);
+	if (d.icon_tint)
+		lv_obj_set_style_text_color(r->icon, d.icon_color, 0);
+	else
+		lv_obj_remove_local_style_prop(r->icon, LV_STYLE_TEXT_COLOR, 0);
 	if (!d.icon)
 		left = 12;
 	lv_obj_set_hidden(r->swatch, !d.swatch);

@@ -510,7 +510,7 @@ static void reply_rows(struct lconn *c, int from, int n)
 {
 	lv_obj_t *vl = vlist_top();
 	struct vrow r;
-	char text[TEXT_MAX], sub[TEXT_MAX], right[64];
+	char text[TEXT_MAX], sub[TEXT_MAX], right[64], icon[16];
 
 	if (!vl) {
 		lc_puts(c, "err no list\n");
@@ -522,8 +522,11 @@ static void reply_rows(struct lconn *c, int from, int n)
 		escape(r.text, text, sizeof(text));
 		escape(r.sub, sub, sizeof(sub));
 		escape(r.right, right, sizeof(right));
-		lc_printf(c, "= %d\t%s\t%s\t%s\t%s%s%s%s%s\n", i, text, sub, right, r.active ? "active," : "", r.dim ? "dim," : "",
-			  r.header ? "header," : "", r.swatch ? "swatch," : "", r.disabled ? "disabled," : "");
+		icon[0] = 0;
+		if (r.icon_tint)
+			snprintf(icon, sizeof(icon), "icon=%06x,", (unsigned)lv_color_to_int(r.icon_color));
+		lc_printf(c, "= %d\t%s\t%s\t%s\t%s%s%s%s%s%s\n", i, text, sub, right, r.active ? "active," : "", r.dim ? "dim," : "",
+			  r.header ? "header," : "", r.swatch ? "swatch," : "", r.disabled ? "disabled," : "", icon);
 	}
 	lc_printf(c, "ok count=%d first=%d hold=%d\n", count, vlist_first(vl), vlist_has_hold(vl));
 }

@@ -9,6 +9,8 @@
 
 ### Misc
 
+- Folders: folders, songs and playlists have icons in different colors.
+
 ## [1.0.1] - 2026-12-12 
 
 ### Added

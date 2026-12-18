@@ -51,6 +51,8 @@ static void row(void *ctx, int idx, struct vrow *r)
 	const char *mode;
 
 	r->icon = LV_SYMBOL_FILE;
+	r->icon_tint = true;
+	r->icon_color = lv_color_hex(ICON_PLAYLIST);
 	snprintf(r->text, sizeof(r->text), "%s", p->names[idx]);
 	r->active = !strcmp(p->names[idx], app_loaded_playlist());
 	mode_key(key, sizeof(key), p->names[idx]);
