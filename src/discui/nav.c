@@ -208,7 +208,7 @@ void nav_start(void)
 	char reopen[32];
 
 	status = ui_label(lv_layer_top(), &lv_font_montserrat_14, "");
-	lv_obj_align(status, LV_ALIGN_TOP_MID, 0, STATUS_Y);
+	lv_obj_align(status, LV_ALIGN_TOP_LEFT, 10, STATUS_Y);
 	lv_obj_set_clickable(status, false);
 	app_listen(status, EV_BAT | EV_SECOND | EV_SYS | EV_SETTINGS | EV_VOLUME, status_update, NULL);
 	lock_init();
