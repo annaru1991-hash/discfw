@@ -76,11 +76,8 @@ static void update_format(struct np *n)
 
 static bool animate(struct np *n)
 {
-	char key[48];
-
-	snprintf(key, sizeof(key), "power.%s.anim", app.sys.profile[0] ? app.sys.profile : "balanced");
 	return !n->scrub && (n->mode == CM_ROTATING || n->mode == CM_VINYL) && app.mpd.state == PS_PLAY && app.sys.screen_on &&
-	       lv_screen_active() == n->scr && !ui_modal_active() && set_get_bool(key);
+	       lv_screen_active() == n->scr && !ui_modal_active();
 }
 
 static void anim_cb(lv_timer_t *t)
