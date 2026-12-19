@@ -71,11 +71,47 @@ void mpdc_report(const char *what)
 		logmsg(LOG_WARNING, "mpd %s: %s", what, mpd_connection_get_error_message(cmd));
 }
 
-void mpdc_refresh(void)
+static bool bt_track_of_mpd(struct mpd_connection *c)
+{
+	struct bt_track t = { 0 };
+	struct mpd_song *s = mpd_run_current_song(c);
+	const char *tag;
+
+	if (s) {
+		const char *uri, *slash;
+
+		t.valid = true;
+		if ((tag = mpd_song_get_tag(s, MPD_TAG_TITLE, 0)))
+			snprintf(t.title, sizeof(t.title), "%s", tag);
+		else if ((uri = mpd_song_get_uri(s), slash = strrchr(uri, '/')))
+			snprintf(t.title, sizeof(t.title), "%s", slash + 1);
+		else
+			snprintf(t.title, sizeof(t.title), "%s", uri);
+		if (!(tag = mpd_song_get_tag(s, MPD_TAG_ARTIST, 0)))
+			tag = mpd_song_get_tag(s, MPD_TAG_ALBUM_ARTIST, 0);
+		if (tag)
+			snprintf(t.artist, sizeof(t.artist), "%s", tag);
+		if ((tag = mpd_song_get_tag(s, MPD_TAG_ALBUM, 0)))
+			snprintf(t.album, sizeof(t.album), "%s", tag);
+		if ((tag = mpd_song_get_tag(s, MPD_TAG_TRACK, 0)))
+			sscanf(tag, "%u/%u", &t.no, &t.total);
+		t.dur_ms = mpd_song_get_duration_ms(s);
+		mpd_song_free(s);
+	} else if (mpd_connection_get_error(c) != MPD_ERROR_SUCCESS) {
+		mpdc_report("current_song");
+		return false;
+	}
+	bt_track(&t);
+	return true;
+}
+
+void mpdc_refresh(bool player)
 {
 	struct mpd_connection *c = mpdc();
 	struct mpd_status *s;
 	enum play_state prev = sys.play;
+	static int last_song = -2;
+	int song;
 
 	if (!c || !(s = mpd_run_status(c))) {
 		mpdc_report("status");
@@ -94,16 +130,22 @@ void mpdc_refresh(void)
 	default:
 		sys.play = PS_UNKNOWN;
 	}
+	song = mpd_status_get_song_id(s);
 	int vol = mpd_status_get_volume(s);
+	int elapsed = mpd_status_get_elapsed_ms(s);
 	bool err = mpd_status_get_error(s) != NULL;
 	mpd_status_free(s);
 	if (vol >= 0 && vol != sys.volume && sys.outputs_enabled == 1)
 		volume_on_mixer(vol);
+	if (song != last_song && bt_track_of_mpd(c))
+		last_song = song;
 	if (prev != sys.play) {
 		output_on_play(prev, err);
 		power_on_play_state();
 		bt_play_state();
 	}
+	if (player)
+		bt_position(elapsed);
 }
 
 void mpdc_apply_order(void)
@@ -201,7 +243,7 @@ static gboolean on_idle(gint fd, GIOCondition cond, gpointer data)
 		output_update();
 	}
 	if (ev & (MPD_IDLE_PLAYER | MPD_IDLE_MIXER | MPD_IDLE_OPTIONS))
-		mpdc_refresh();
+		mpdc_refresh((ev & MPD_IDLE_PLAYER) != 0);
 	if (!mpd_send_idle_mask(idle, IDLE_MASK))
 		goto lost;
 	return G_SOURCE_CONTINUE;
@@ -233,7 +275,7 @@ static gboolean try_connect(gpointer data)
 	library_on_mpd();
 	volume_output_changed();
 	volume_on_mpd_connect();
-	mpdc_refresh();
+	mpdc_refresh(true);
 	output_update();
 	return G_SOURCE_REMOVE;
 }
