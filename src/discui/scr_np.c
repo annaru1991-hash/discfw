@@ -16,7 +16,7 @@
 #define SCRUB_MS_PER_TURN 60000
 
 struct np {
-	lv_obj_t *scr, *ring, *time, *fmt, *box, *img, *disc, *title, *artist, *play_lbl, *seek_lbl, *queue, *menu;
+	lv_obj_t *scr, *ring, *time, *fmt, *box, *img, *disc, *title, *artist, *play_lbl, *seek_lbl;
 	lv_timer_t *anim;
 	int angle, mode;
 	bool scrub;
@@ -76,15 +76,18 @@ static void update_format(struct np *n)
 
 static bool animate(struct np *n)
 {
+	char key[48];
+
+	snprintf(key, sizeof(key), "power.%s.anim", app.sys.profile[0] ? app.sys.profile : "balanced");
 	return !n->scrub && (n->mode == CM_ROTATING || n->mode == CM_VINYL) && app.mpd.state == PS_PLAY && app.sys.screen_on &&
-	       lv_screen_active() == n->scr && !ui_modal_active();
+	       lv_screen_active() == n->scr && !ui_modal_active() && set_get_bool(key);
 }
 
 static void anim_cb(lv_timer_t *t)
 {
 	struct np *n = lv_timer_get_user_data(t);
 	int fps = set_get_int("ui.anim_fps");
-	int per_s = n->mode == CM_VINYL ? 2000 : 500;
+	int per_s = n->mode == CM_VINYL ? 2000 : 300;
 
 	if (!animate(n))
 		return;
@@ -108,7 +111,7 @@ static void update_anim(struct np *n)
 static void update_cover(struct np *n)
 {
 	const lv_image_dsc_t *c = cover_current();
-	int size = lv_obj_get_width(n->box);
+	int size = n->mode == CM_VINYL ? LABEL : COVER;
 
 	if (n->mode == CM_NONE)
 		return;
@@ -122,54 +125,23 @@ static void update_cover(struct np *n)
 
 static void layout_mode(struct np *n)
 {
-	int lh_l = lv_font_get_line_height(app.font.l);
-	int lh_s = lv_font_get_line_height(app.font.s);
-	int row_top = SCR_H - 14 - 64;
-	int top_min = 62;
-	int cover, cover_c, title_c, artist_c;
-
 	n->mode = set_get_enum("ui.cover_mode");
 	lv_obj_set_hidden(n->box, n->mode == CM_NONE);
 	lv_obj_set_hidden(n->disc, n->mode != CM_VINYL);
-	lv_obj_set_width(n->title, n->mode == CM_NONE ? 280 : 250);
-
-	if (n->mode == CM_NONE) {
-		lv_obj_set_size(n->box, COVER, COVER);
-		lv_obj_set_style_radius(n->box, 14, 0);
-		cover_c = SCR_H / 2 - 30;
-		title_c = SCR_H / 2 - 30;
-		artist_c = SCR_H / 2 + 4;
+	if (n->mode == CM_VINYL) {
+		lv_obj_set_size(n->box, LABEL, LABEL);
+		lv_obj_set_style_radius(n->box, LV_RADIUS_CIRCLE, 0);
+		lv_image_set_src(n->disc, vinyl_disc());
+		lv_image_set_scale(n->disc, 256 * VINYL / vinyl_disc()->header.w);
 	} else {
-		int vinylish = n->mode == CM_VINYL;
-		int full = vinylish ? VINYL : COVER;
-		cover = (row_top - top_min) - (lh_l + 4 + lh_s) - 16;
-		if (cover > full)
-			cover = full;
-		if (cover < LABEL)
-			cover = LABEL;
-		artist_c = row_top - 8 - lh_s / 2;
-		title_c = artist_c - lh_s / 2 - 4 - lh_l / 2;
-		cover_c = title_c - lh_l / 2 - 8 - cover / 2;
-		if (cover_c - cover / 2 < top_min)
-			cover_c = top_min + cover / 2;
-		if (vinylish) {
-			lv_obj_set_size(n->box, LABEL, LABEL);
-			lv_obj_set_style_radius(n->box, LV_RADIUS_CIRCLE, 0);
-			lv_image_set_src(n->disc, vinyl_disc());
-			lv_image_set_scale(n->disc, 256 * cover / vinyl_disc()->header.w);
-		} else {
-			lv_obj_set_size(n->box, cover, cover);
-			lv_obj_set_style_radius(n->box, n->mode == CM_STATIC ? 14 : LV_RADIUS_CIRCLE, 0);
-		}
+		lv_obj_set_size(n->box, COVER, COVER);
+		lv_obj_set_style_radius(n->box, n->mode == CM_STATIC ? 14 : LV_RADIUS_CIRCLE, 0);
 	}
-
-	lv_obj_align(n->box, LV_ALIGN_CENTER, 0, cover_c - SCR_H / 2);
-	lv_obj_align(n->disc, LV_ALIGN_CENTER, 0, cover_c - SCR_H / 2);
-	lv_obj_align(n->title, LV_ALIGN_CENTER, 0, title_c - SCR_H / 2);
-	lv_obj_align(n->artist, LV_ALIGN_CENTER, 0, artist_c - SCR_H / 2);
-	lv_obj_align(n->queue, LV_ALIGN_CENTER, -128, cover_c - SCR_H / 2);
-	lv_obj_align(n->menu, LV_ALIGN_CENTER, 128, cover_c - SCR_H / 2);
-
+	lv_obj_align(n->box, LV_ALIGN_CENTER, 0, -30);
+	lv_obj_align(n->disc, LV_ALIGN_CENTER, 0, -30);
+	lv_obj_set_width(n->title, n->mode == CM_NONE ? 280 : 250);
+	lv_obj_align(n->title, LV_ALIGN_CENTER, 0, n->mode == CM_NONE ? -30 : 66);
+	lv_obj_align(n->artist, LV_ALIGN_CENTER, 0, n->mode == CM_NONE ? 4 : 92);
 	n->angle = 0;
 	lv_image_set_rotation(n->img, 0);
 	update_cover(n);
@@ -520,10 +492,12 @@ static lv_obj_t *create(void *arg)
 	n->play_lbl = lv_obj_get_child(b, 0);
 	ui_round_button(row, LV_SYMBOL_NEXT, 48, on_ctl, (void *)2);
 
-	n->queue = ui_round_button(n->scr, LV_SYMBOL_LIST, 40, open_queue, n);
-	lv_obj_set_style_bg_opa(n->queue, LV_OPA_TRANSP, 0);
-	n->menu = ui_round_button(n->scr, LV_SYMBOL_BARS, 40, open_menu, n);
-	lv_obj_set_style_bg_opa(n->menu, LV_OPA_TRANSP, 0);
+	b = ui_round_button(n->scr, LV_SYMBOL_LIST, 40, open_queue, n);
+	lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
+	lv_obj_align(b, LV_ALIGN_CENTER, -128, -30);
+	b = ui_round_button(n->scr, LV_SYMBOL_BARS, 40, open_menu, n);
+	lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
+	lv_obj_align(b, LV_ALIGN_CENTER, 128, -30);
 
 	n->seek_lbl = ui_label(n->scr, app.font.clock, "");
 	lv_obj_set_style_bg_color(n->seek_lbl, lv_color_black(), 0);
