@@ -18,7 +18,7 @@
 struct np {
 	lv_obj_t *scr, *ring, *time, *fmt, *box, *img, *disc, *title, *artist, *play_lbl, *seek_lbl, *queue, *menu;
 	lv_timer_t *anim;
-	int angle, mode, cover_px;
+	int angle, mode;
 	bool scrub;
 	unsigned scrub_start, scrub_target;
 	float scrub_last, scrub_acc;
@@ -111,7 +111,7 @@ static void update_anim(struct np *n)
 static void update_cover(struct np *n)
 {
 	const lv_image_dsc_t *c = cover_current();
-	int size = n->mode == CM_VINYL ? LABEL : n->cover_px;
+	int size = n->mode == CM_VINYL ? LABEL : COVER;
 
 	if (n->mode == CM_NONE)
 		return;
@@ -137,7 +137,6 @@ static void layout_mode(struct np *n)
 	lv_obj_set_width(n->title, n->mode == CM_NONE ? 280 : 250);
 
 	if (n->mode == CM_NONE) {
-		n->cover_px = COVER;
 		lv_obj_set_size(n->box, COVER, COVER);
 		lv_obj_set_style_radius(n->box, 14, 0);
 		cover_c = SCR_H / 2 - 30;
@@ -151,7 +150,6 @@ static void layout_mode(struct np *n)
 			cover = full;
 		if (cover < LABEL)
 			cover = LABEL;
-		n->cover_px = vinylish ? LABEL : cover;
 		artist_c = row_top - 8 - lh_s / 2;
 		title_c = artist_c - lh_s / 2 - 4 - lh_l / 2;
 		cover_c = title_c - lh_l / 2 - 8 - cover / 2;
