@@ -87,7 +87,7 @@ static void anim_cb(lv_timer_t *t)
 {
 	struct np *n = lv_timer_get_user_data(t);
 	int fps = set_get_int("ui.anim_fps");
-	int per_s = n->mode == CM_VINYL ? 2000 : 300;
+	int per_s = n->mode == CM_VINYL ? 2000 : 500;
 
 	if (!animate(n))
 		return;
@@ -111,7 +111,7 @@ static void update_anim(struct np *n)
 static void update_cover(struct np *n)
 {
 	const lv_image_dsc_t *c = cover_current();
-	int size = n->mode == CM_VINYL ? LABEL : COVER;
+	int size = lv_obj_get_width(n->box);
 
 	if (n->mode == CM_NONE)
 		return;
