@@ -7,7 +7,7 @@
 
 #define OPEN_PX 80
 
-static lv_obj_t *shade, *song, *title, *artist, *play_lbl, *wifi, *bt, *chg, *vol, *bright, *info;
+static lv_obj_t *shade, *song, *title, *artist, *play_lbl, *wifi, *bt, *chg, *mono, *vol, *bright, *info;
 static bool open_;
 
 static void style_toggle(lv_obj_t *b, bool on)
@@ -27,6 +27,7 @@ static void refresh(void)
 	lv_label_set_text(play_lbl, app.mpd.state == PS_PLAY ? LV_SYMBOL_PAUSE : LV_SYMBOL_PLAY);
 	style_toggle(wifi, set_get_bool("wifi.enabled"));
 	style_toggle(bt, set_get_bool("bt.enabled"));
+	style_toggle(mono, set_get_bool("eq.mono"));
 	lv_obj_set_hidden(chg, !app.sys.powered || set_get_int("battery.limit") >= 100);
 	style_toggle(chg, app.bat.skip);
 	if (!lv_obj_has_state(vol, LV_STATE_PRESSED))
@@ -141,6 +142,9 @@ static void ctl(lv_event_t *e)
 	case 5:
 		sysc_send("charge %s", app.bat.skip ? "limit" : "full");
 		break;
+	case 6:
+		sysc_set("eq.mono", set_get_bool("eq.mono") ? "0" : "1");
+		break;
 	}
 }
 
@@ -243,10 +247,11 @@ void shade_init(void)
 	vol = slider(168, LV_SYMBOL_VOLUME_MAX, 0, 100, vol_changed, LV_EVENT_VALUE_CHANGED);
 	bright = slider(204, LV_SYMBOL_IMAGE, 1, 40, bright_changed, LV_EVENT_RELEASED);
 
-	r = row(240, 220, 56);
+	r = row(240, 264, 56);
 	wifi = small_button(r, LV_SYMBOL_WIFI, 56, ctl, (void *)3);
 	bt = small_button(r, LV_SYMBOL_BLUETOOTH, 56, ctl, (void *)4);
 	chg = small_button(r, LV_SYMBOL_CHARGE, 56, ctl, (void *)5);
+	mono = small_button(r, LV_SYMBOL_AUDIO, 56, ctl, (void *)6);
 	for (int i = 0; i < 2; i++) {
 		lv_obj_add_event_cb(i ? bt : wifi, radio_hold, LV_EVENT_PRESSED, NULL);
 		lv_obj_add_event_cb(i ? bt : wifi, radio_hold, LV_EVENT_LONG_PRESSED, NULL);

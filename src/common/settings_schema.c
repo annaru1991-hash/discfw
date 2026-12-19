@@ -93,6 +93,7 @@ const struct set_def set_defs[] = {
 	S("eq.bt", "", "", "Equalizer: Bluetooth"),
 	S("eq.usb", "", "", "Equalizer: USB DAC"),
 	B("eq.bt_per_device", "1", "", "Equalizer per Bluetooth device"),
+	B("eq.mono", "0", "", "Mono downmix"),
 
 	E("lib.scan", "card", "manual=Manual|card=When the card changes|mount=On every mount", "library", "Scan library"),
 	B("lib.scan_after_usb", "1", "library", "Scan after USB storage"),

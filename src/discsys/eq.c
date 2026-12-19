@@ -79,8 +79,11 @@ void eq_apply(void)
 		char file[16], text[4096] = "";
 		struct eq_preset p;
 
-		if (id && id[0] && !load(id, &p) && eq_format(&p, text, sizeof(text)) < 0)
-			text[0] = 0;
+		if (id && id[0] && !load(id, &p)) {
+			p.mono = p.mono || set_get_bool("eq.mono");
+			if (eq_format(&p, text, sizeof(text)) < 0)
+				text[0] = 0;
+		}
 		if (written[i] && !strcmp(written[i], text))
 			continue;
 		snprintf(file, sizeof(file), "eq.%s", outputs[i]);
