@@ -16,7 +16,7 @@
 #define SCRUB_MS_PER_TURN 60000
 
 struct np {
-	lv_obj_t *scr, *ring, *time, *fmt, *box, *img, *disc, *title, *artist, *play_lbl, *seek_lbl;
+	lv_obj_t *scr, *ring, *time, *fmt, *box, *img, *disc, *title, *artist, *play_lbl, *seek_lbl, *queue, *menu;
 	lv_timer_t *anim;
 	int angle, mode, cover_px;
 	bool scrub;
@@ -172,6 +172,8 @@ static void layout_mode(struct np *n)
 	lv_obj_align(n->disc, LV_ALIGN_CENTER, 0, cover_c - SCR_H / 2);
 	lv_obj_align(n->title, LV_ALIGN_CENTER, 0, title_c - SCR_H / 2);
 	lv_obj_align(n->artist, LV_ALIGN_CENTER, 0, artist_c - SCR_H / 2);
+	lv_obj_align(n->queue, LV_ALIGN_CENTER, -128, cover_c - SCR_H / 2);
+	lv_obj_align(n->menu, LV_ALIGN_CENTER, 128, cover_c - SCR_H / 2);
 
 	n->angle = 0;
 	lv_image_set_rotation(n->img, 0);
@@ -523,12 +525,10 @@ static lv_obj_t *create(void *arg)
 	n->play_lbl = lv_obj_get_child(b, 0);
 	ui_round_button(row, LV_SYMBOL_NEXT, 48, on_ctl, (void *)2);
 
-	b = ui_round_button(n->scr, LV_SYMBOL_LIST, 40, open_queue, n);
-	lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
-	lv_obj_align(b, LV_ALIGN_CENTER, -128, -30);
-	b = ui_round_button(n->scr, LV_SYMBOL_BARS, 40, open_menu, n);
-	lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
-	lv_obj_align(b, LV_ALIGN_CENTER, 128, -30);
+	n->queue = ui_round_button(n->scr, LV_SYMBOL_LIST, 40, open_queue, n);
+	lv_obj_set_style_bg_opa(n->queue, LV_OPA_TRANSP, 0);
+	n->menu = ui_round_button(n->scr, LV_SYMBOL_BARS, 40, open_menu, n);
+	lv_obj_set_style_bg_opa(n->menu, LV_OPA_TRANSP, 0);
 
 	n->seek_lbl = ui_label(n->scr, app.font.clock, "");
 	lv_obj_set_style_bg_color(n->seek_lbl, lv_color_black(), 0);
