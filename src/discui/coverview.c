@@ -24,6 +24,7 @@ struct cv {
 	int angle;
 	lv_timer_t *spin;
 	bool spin_on;
+	int64_t spin_start;
 };
 
 static void spin_dots(struct cv *v);
@@ -251,10 +252,11 @@ static void update_cover(struct cv *v)
 static void spin_cb(lv_timer_t *t)
 {
 	struct cv *v = lv_timer_get_user_data(t);
-	int fps = set_get_int("ui.anim_fps");
+	int rpm = set_get_int("ui.spin_rpm");
 
 	if (v->spin_on && v->page == 0 && app.mpd.state == PS_PLAY && app.sys.screen_on) {
-		v->angle = (v->angle + 500 / (fps > 0 ? fps : 10)) % 3600;
+		int64_t elapsed = mono_ms() - v->spin_start;
+		v->angle = (int)(elapsed * (rpm > 0 ? rpm : 8) * 6 / 100 % 3600);
 		lv_image_set_rotation(v->img, v->angle);
 	}
 }
@@ -271,6 +273,7 @@ static void toggle_spin(lv_event_t *e)
 
 	v->spin_on = !v->spin_on;
 	if (v->spin_on) {
+		v->spin_start = mono_ms();
 		if (!v->spin)
 			v->spin = lv_timer_create(spin_cb, 1000 / (fps > 0 ? fps : 10), v);
 		ui_toast("Vinyl spin on");

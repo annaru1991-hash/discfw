@@ -32,6 +32,7 @@ const struct set_def set_defs[] = {
 	  "display", "Accent color"),
 	E("ui.cover_mode", "static", "none=None|static=Static|rotating=Rotating|vinyl=Vinyl", "display", "Cover"),
 	I("ui.anim_fps", "12", 4, 30, 1, "display", "Animation frame rate", "fps"),
+	I("ui.spin_rpm", "8", 1, 45, 1, "display", "Cover spin speed", "rpm"),
 	E("ui.start_screen", "last", "last=Last screen|home=Home|folders=Folders|nowplaying=Now playing", "display", "Start screen"),
 	B("ui.index", "1", "display", "Letter index in lists"),
 	E("ui.marquee", "all", "all=All long names|active=Playing item only|off=Off", "display", "Scroll long names"),
