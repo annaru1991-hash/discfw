@@ -2,6 +2,7 @@
 
 ### Added
 
+- AVRCP track metadata: with the player connected to a car head unit, the display of the car shows the title, artist and album of the current song, and it follows each track change. Headphones and speakers ignore these data.
 - USB keyboard and mouse. The mouse shows a pointer: the left button operates as a finger, the right button and the side back button go back, the wheel scrolls. The keyboard types in text fields, the arrow keys scroll lists, Esc goes back. Media keys control playback, also without a USB DAC.
 - Playlists from `.m3u` and `.m3u8` files. The player imports the files in the `Playlists` folder of the card automatically. Tap a file in Folders to import it from other folders. Paths from a computer or a phone are adjusted to the songs on the card.
 

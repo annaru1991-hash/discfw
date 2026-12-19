@@ -335,6 +335,7 @@ On the player: `discfw ota status | check | install | cancel`.
   - Headphones send the battery level over the hands-free link (HFP). For this, `bt.battery` also opens an HFP link, with no call audio.
   - `bt.battery` is on by default. To use only A2DP, turn it off.
 - **Headphone buttons (AVRCP):** play, pause, next track and previous track.
+- **AVRCP metadata:** the player sends the title, artist, album, track number and duration of the current song to each connected AVRCP device. A car head unit shows them on its display, and the display follows each track change. Headphones and speakers ignore these data.
 - **Absolute volume** (`bt.abs_volume`) is off by default.
   - The player sends the volume to the amplifier of the headphones over AVRCP (0–127). It does not scale the audio.
   - The volume buttons of the headphones change the volume of the player.

@@ -21,7 +21,7 @@ Primary features:
 - Equalizer: AutoEQ presets, a 10-band graphic equalizer and a parametric equalizer. A different preset for each output, each headphone jack and each set of Bluetooth headphones.
 - Outputs: 3.5 mm and 4.4 mm jacks, S/PDIF on the 3.5 mm jack, and an external USB DAC on the USB-C port.
 - When you connect an external USB DAC, the sound moves to it. It keeps its own volume and EQ preset. Its buttons control the player. You can connect it through a USB hub. A USB-C hub with Power Delivery and a charger also charges the player.
-- Bluetooth headphones: SBC up to XQ+, AAC, aptX, aptX HD and LDAC, with a codec for each set of headphones. The battery level, the buttons and the absolute volume of the headphones.
+- Bluetooth headphones: SBC up to XQ+, AAC, aptX, aptX HD and LDAC, with a codec for each set of headphones. The battery level, the buttons and the absolute volume of the headphones. With a car head unit, the display of the car shows the title, artist and album.
 - Battery: power profiles for battery power and for the charger, a charge limit of 50–100 % that you can skip 1 time, a lower charge current and a temperature limit.
 - Power-off at low battery, idle power-off and a sleep timer.
 - Modes: USB storage, USB DAC, Bluetooth receiver, AirPlay 2 receiver and RTP receiver (a stream from PipeWire on a PC).

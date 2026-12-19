@@ -532,6 +532,7 @@ Reason: the equalizer operates for MPD, `discuac` and Bluetooth without a patch 
   - bluez-alsa builds the transport again. Thus the PCM disappears and appears again.
 - After a PCM appears, discsys waits 2 s before `SelectCodec`. If `SelectCodec` fails, discsys tries again one time. A `SelectCodec` before the 2 s cancels the AVDTP Open of BlueZ. This caused bluetoothd 5.79 to crash.
 - Headphone buttons: discsys registers with BlueZ as a media player (`Media1.RegisterPlayer`). Thus `uinput` is not necessary.
+- Track metadata: discsys publishes the `Metadata` property (MPRIS format: `xesam:title`, `xesam:artist`, `xesam:album`, `xesam:trackNumber`, `mpris:length`) of the registered player, and the `Position` (int64 µs) at each MPD player event. BlueZ sends the metadata to each connected AVRCP controller, for example a car head unit. `mpdc_refresh` reads `currentsong` when the song id changes and emits the property then, and the `Position` right after the `Metadata` (each `Metadata` parse resets the BlueZ position to 0, so the `Position` must come after it). The initial `Metadata` goes into `RegisterPlayer`, so a car that connects while a song plays gets the metadata at once. An empty queue emits an empty `Metadata`, which makes BlueZ send a track change and clear the display.
 
 ### Long lists
 
