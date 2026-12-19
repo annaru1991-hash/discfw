@@ -141,7 +141,7 @@ static bool filter_line(char *line, char **rest)
 	return true;
 }
 
-static void marker(const char *line, bool *auto_mark, bool *graphic)
+static void marker(const char *line, bool *auto_mark, bool *graphic, bool *mono)
 {
 	line++;
 	while (*line == ' ' || *line == '\t')
@@ -155,11 +155,13 @@ static void marker(const char *line, bool *auto_mark, bool *graphic)
 		*auto_mark = true;
 	else if (!strncasecmp(line, "graphic", 7))
 		*graphic = true;
+	else if (!strncasecmp(line, "mono", 4))
+		*mono = true;
 }
 
 int eq_parse(const char *text, struct eq_preset *p)
 {
-	bool auto_mark = false, graphic = false, have_pre = false;
+	bool auto_mark = false, graphic = false, mono = false, have_pre = false;
 	double pre = 0;
 	int nband = 0, count = 0;
 	const char *s = text;
@@ -176,7 +178,7 @@ int eq_parse(const char *text, struct eq_preset *p)
 		s += n + (s[n] == '\n');
 		line = trim(buf);
 		if (line[0] == '#') {
-			marker(line, &auto_mark, &graphic);
+			marker(line, &auto_mark, &graphic, &mono);
 		} else if (!strncasecmp(line, "Preamp:", 7)) {
 			char *v = trim(line + 7);
 			if (number(v, &pre))
@@ -192,6 +194,7 @@ int eq_parse(const char *text, struct eq_preset *p)
 		}
 	}
 	p->auto_preamp = auto_mark || !have_pre;
+	p->mono = mono;
 	p->preamp = have_pre ? pre : 0;
 	return count;
 }
@@ -223,6 +226,8 @@ int eq_format(const struct eq_preset *p, char *out, size_t len)
 
 	if (p->auto_preamp)
 		put(out, len, &pos, "# discfw: preamp auto\n");
+	if (p->mono)
+		put(out, len, &pos, "# discfw: mono\n");
 	put(out, len, &pos, "Preamp: %.6g dB\n", eq_preamp_db(p));
 	for (int i = 0; i < p->nparam; i++)
 		put_filter(out, len, &pos, idx++, &p->param[i]);
@@ -704,6 +709,12 @@ void eq_dsp_run(struct eq_dsp *d, enum eq_fmt fmt, const char *const *src, const
 		case EQ_S32:
 			LOAD(ld_s32);
 			break;
+		}
+		if (d->mono && nch == 2) {
+			for (size_t i = 0; i < n; i++) {
+				double m = (x[0][i] + x[1][i]) * 0.5;
+				x[0][i] = x[1][i] = m;
+			}
 		}
 		filter_block(d, x, n);
 		switch (fmt) {

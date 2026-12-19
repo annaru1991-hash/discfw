@@ -44,6 +44,9 @@ static void reload(struct eqp *e, bool force)
 	if (exists && !eq_load_file(e->path, &p)) {
 		n = eq_flatten(&p, true, true, f);
 		pre = eq_preamp_db(&p);
+		e->dsp.mono = p.mono;
+	} else {
+		e->dsp.mono = false;
 	}
 	eq_dsp_set(&e->dsp, f, n, pre);
 }

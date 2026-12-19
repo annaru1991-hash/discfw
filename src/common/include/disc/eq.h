@@ -27,6 +27,7 @@ struct eq_preset {
 	struct eq_filter param[EQ_MAX_PARAM];
 	double band[EQ_BANDS];
 	bool auto_preamp;
+	bool mono;
 	double preamp;
 };
 
@@ -71,6 +72,7 @@ struct eq_dsp {
 	struct eq_filter pend_f[EQ_MAX_FILTERS];
 	double pend_db;
 	bool pending, fresh;
+	bool mono;
 	int xf_dir;
 	unsigned xf_left, xf_len;
 	uint32_t rng;
