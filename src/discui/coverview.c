@@ -254,7 +254,7 @@ static void spin_cb(lv_timer_t *t)
 	int fps = set_get_int("ui.anim_fps");
 
 	if (v->spin_on && v->page == 0 && app.mpd.state == PS_PLAY && app.sys.screen_on) {
-		v->angle = (v->angle + 2000 / (fps > 0 ? fps : 10)) % 3600;
+		v->angle = (v->angle + 500 / (fps > 0 ? fps : 10)) % 3600;
 		lv_image_set_rotation(v->img, v->angle);
 	}
 }
