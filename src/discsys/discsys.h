@@ -27,6 +27,12 @@ struct rx {
 	bool visible;
 };
 
+struct bt_track {
+	bool valid;
+	char title[128], artist[128], album[128];
+	unsigned no, total, dur_ms;
+};
+
 struct airplay {
 	char state[16], client[64], title[128], artist[128], album[128], name[64], ssid[64], ip[20];
 	bool active, remote;
@@ -99,7 +105,7 @@ struct mpd_connection *mpdc(void);
 bool mpdc_ok(void);
 bool mpdc_connected(void);
 void mpdc_report(const char *what);
-void mpdc_refresh(void);
+void mpdc_refresh(bool player);
 void mpdc_apply_order(void);
 void mpdc_apply_replaygain(void);
 void mpdc_apply_crossfade(void);
@@ -112,6 +118,8 @@ bool library_mounted(void);
 void hw_init(void);
 void bt_init(void);
 void bt_play_state(void);
+void bt_track(const struct bt_track *t);
+void bt_position(int ms);
 int bt_command(const char *verb, const char *mac, const char *arg, struct kvbuf *out, char *err, size_t errlen);
 bool bt_abs_ready(void);
 bool bt_busy(void);

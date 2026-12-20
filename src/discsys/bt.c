@@ -51,6 +51,12 @@ static struct {
 } a2dp;
 
 static struct {
+	bool valid;
+	char title[128], artist[128], album[128];
+	unsigned no, total, dur_ms;
+} trk;
+
+static struct {
 	char path[160];
 	int level;
 	gint64 control_since;
@@ -144,56 +150,35 @@ static void player_call(GDBusConnection *c, const gchar *sender, const gchar *pa
 
 static const GDBusInterfaceVTable player_vtable = { .method_call = player_call };
 
-/* Track info for AVRCP: BlueZ answers GetElementAttributes from Metadata and sends
- * TRACK_CHANGED when it changes, so car stereos and headsets can show the song. */
-static void add_metadata(GVariantBuilder *b)
-{
-	struct mpd_connection *c = mpdc();
-	struct mpd_status *st = c ? mpd_run_status(c) : NULL;
-	struct mpd_song *s = c ? mpd_run_current_song(c) : NULL;
-	GVariantBuilder m, artists;
-	const char *title, *artist, *album, *track;
-
-	if (st) {
-		g_variant_builder_add(b, "{sv}", "Position",
-				      g_variant_new_int64((gint64)mpd_status_get_elapsed_ms(st) * 1000));
-		mpd_status_free(st);
-	}
-	if (!s) {
-		mpdc_report("currentsong");
-		return;
-	}
-	title = mpd_song_get_tag(s, MPD_TAG_TITLE, 0);
-	if (!title) {
-		const char *uri = mpd_song_get_uri(s), *slash = strrchr(uri, '/');
-		title = slash ? slash + 1 : uri;
-	}
-	artist = mpd_song_get_tag(s, MPD_TAG_ARTIST, 0);
-	if (!artist)
-		artist = mpd_song_get_tag(s, MPD_TAG_ALBUM_ARTIST, 0);
-	album = mpd_song_get_tag(s, MPD_TAG_ALBUM, 0);
-	track = mpd_song_get_tag(s, MPD_TAG_TRACK, 0);
-
-	g_variant_builder_init(&m, G_VARIANT_TYPE("a{sv}"));
-	g_variant_builder_add(&m, "{sv}", "xesam:title", g_variant_new_string(title));
-	g_variant_builder_init(&artists, G_VARIANT_TYPE("as"));
-	g_variant_builder_add(&artists, "s", artist ? artist : "");
-	g_variant_builder_add(&m, "{sv}", "xesam:artist", g_variant_builder_end(&artists));
-	g_variant_builder_add(&m, "{sv}", "xesam:album", g_variant_new_string(album ? album : ""));
-	if (track && atoi(track) > 0)
-		g_variant_builder_add(&m, "{sv}", "xesam:trackNumber", g_variant_new_int32(atoi(track)));
-	if (mpd_song_get_duration_ms(s))
-		g_variant_builder_add(&m, "{sv}", "mpris:length",
-				      g_variant_new_int64((gint64)mpd_song_get_duration_ms(s) * 1000));
-	g_variant_builder_add(b, "{sv}", "Metadata", g_variant_builder_end(&m));
-	mpd_song_free(s);
-}
-
 static void add_status(GVariantBuilder *b)
 {
 	g_variant_builder_add(b, "{sv}", "PlaybackStatus",
 			      g_variant_new_string(sys.play == PS_PLAY ? "Playing" : sys.play == PS_PAUSE ? "Paused" : "Stopped"));
-	add_metadata(b);
+}
+
+static void track_add(GVariantBuilder *b)
+{
+	GVariantBuilder t;
+
+	g_variant_builder_init(&t, G_VARIANT_TYPE("a{sv}"));
+	if (trk.valid) {
+		if (trk.title[0])
+			g_variant_builder_add(&t, "{sv}", "xesam:title", g_variant_new_string(trk.title));
+		if (trk.artist[0]) {
+			GVariantBuilder a;
+
+			g_variant_builder_init(&a, G_VARIANT_TYPE("as"));
+			g_variant_builder_add(&a, "s", trk.artist);
+			g_variant_builder_add(&t, "{sv}", "xesam:artist", g_variant_builder_end(&a));
+		}
+		if (trk.album[0])
+			g_variant_builder_add(&t, "{sv}", "xesam:album", g_variant_new_string(trk.album));
+		if (trk.no)
+			g_variant_builder_add(&t, "{sv}", "xesam:trackNumber", g_variant_new_int32((gint32)trk.no));
+		if (trk.dur_ms)
+			g_variant_builder_add(&t, "{sv}", "mpris:length", g_variant_new_int64((gint64)trk.dur_ms * 1000));
+	}
+	g_variant_builder_add(b, "{sv}", "Metadata", g_variant_builder_end(&t));
 }
 
 static void call_done(GObject *src, GAsyncResult *res, gpointer data)
@@ -228,6 +213,7 @@ static void register_player(const char *adapter_path)
 
 	g_variant_builder_init(&b, G_VARIANT_TYPE("a{sv}"));
 	add_status(&b);
+	track_add(&b);
 	for (size_t i = 0; i < G_N_ELEMENTS(caps); i++)
 		g_variant_builder_add(&b, "{sv}", caps[i], g_variant_new_boolean(TRUE));
 	g_variant_builder_add(&b, "{sv}", "Identity", g_variant_new_string("discfw"));
@@ -266,6 +252,48 @@ void bt_play_state(void)
 		return;
 	g_variant_builder_init(&b, G_VARIANT_TYPE("a{sv}"));
 	add_status(&b);
+	g_dbus_connection_emit_signal(bus, NULL, PLAYER_PATH, "org.freedesktop.DBus.Properties", "PropertiesChanged",
+				      g_variant_new("(sa{sv}as)", PLAYER_IFACE, &b, NULL), NULL);
+}
+
+void bt_track(const struct bt_track *t)
+{
+	GVariantBuilder b;
+	bool changed;
+
+	if (!t || !t->valid) {
+		changed = trk.valid;
+		trk.valid = false;
+		trk.title[0] = trk.artist[0] = trk.album[0] = 0;
+		trk.no = trk.total = trk.dur_ms = 0;
+	} else {
+		changed = !trk.valid || strcmp(trk.title, t->title) || strcmp(trk.artist, t->artist) ||
+			  strcmp(trk.album, t->album) || trk.no != t->no || trk.total != t->total ||
+			  trk.dur_ms != t->dur_ms;
+		trk.valid = true;
+		snprintf(trk.title, sizeof(trk.title), "%s", t->title);
+		snprintf(trk.artist, sizeof(trk.artist), "%s", t->artist);
+		snprintf(trk.album, sizeof(trk.album), "%s", t->album);
+		trk.no = t->no;
+		trk.total = t->total;
+		trk.dur_ms = t->dur_ms;
+	}
+	if (!changed || !bus || !player_adapter[0])
+		return;
+	g_variant_builder_init(&b, G_VARIANT_TYPE("a{sv}"));
+	track_add(&b);
+	g_dbus_connection_emit_signal(bus, NULL, PLAYER_PATH, "org.freedesktop.DBus.Properties", "PropertiesChanged",
+				      g_variant_new("(sa{sv}as)", PLAYER_IFACE, &b, NULL), NULL);
+}
+
+void bt_position(int ms)
+{
+	GVariantBuilder b;
+
+	if (!bus || !player_adapter[0])
+		return;
+	g_variant_builder_init(&b, G_VARIANT_TYPE("a{sv}"));
+	g_variant_builder_add(&b, "{sv}", "Position", g_variant_new_int64((gint64)ms * 1000));
 	g_dbus_connection_emit_signal(bus, NULL, PLAYER_PATH, "org.freedesktop.DBus.Properties", "PropertiesChanged",
 				      g_variant_new("(sa{sv}as)", PLAYER_IFACE, &b, NULL), NULL);
 }
